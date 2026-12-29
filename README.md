@@ -19,7 +19,7 @@ Other commands: `yarn test`, `yarn typecheck`, `yarn build`.
 - `clues.ts` defines what every clue means. Adding a clue type starts there.
 - `solver.ts` finds all solutions, which is how uniqueness is guaranteed.
 - `rating.ts` solves the puzzle the way a person would and adds up the effort. The technique costs and the `SCALE` table there decide how the 0-100 scale feels, so adjust those if puzzles seem too easy or too hard.
-- `hints.ts` solves the puzzle once more, one explained deduction at a time, for the Hint dialog. It only keeps the steps that later ones build on.
+- `hints.ts` explains the solution for the Hint dialog, one person at a time: who is easiest to place next, and which facts leave only one cell for them.
 - `src/ui`, `src/icons`, `src/print` and `src/styles` are the app itself.
 - `src/i18n` has all text, one file per language. Puzzles are stored in English and translated when shown, so switching language works mid-puzzle.
 

@@ -5,6 +5,7 @@ import type { Person, PersonId, Scene } from '../engine/types';
 import { AvatarShape, PERSON_COLORS } from '../icons/Avatar';
 import { useText } from '../i18n';
 import { FurnitureShape } from '../icons/Furniture';
+import { inLineWith } from './game';
 
 const ALL = Array.from({ length: CELLS }, (_, c) => c);
 
@@ -124,6 +125,8 @@ export interface Marks {
   /** The same for whole rows and columns. */
   rows: number[];
   cols: number[];
+  /** People the player is certain about. */
+  ticks: boolean[];
 }
 
 /** A request to point out where someone is. Every new object plays the animation again. */
@@ -141,6 +144,8 @@ interface Props {
   cursor: Cell | null;
   ping: Ping | null;
   selected: PersonId | null;
+  /** Is the current tool one that also works where nobody can be? */
+  anywhere: boolean;
   locked: boolean;
   onSpot: (s: Spot) => void;
   onToggleX: (c: Cell) => void;
@@ -206,11 +211,17 @@ export const NotePicker = ({ spot: { kind, index }, people, mask, onToggle, onKe
   );
 };
 
-export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, selected, locked, onSpot, onToggleX, onKey }: Props) => {
+/** Outlined, so that it stands out from any floor or furniture. */
+const Cross = ({ auto = false }: { auto?: boolean }) => {
+  const d = auto ? 'M37 37L63 63M63 37L37 63' : 'M28 28L72 72M72 28L28 72';
+  return <g className={`x-mark${auto ? ' auto' : ''}`}><path className="outline" d={d} pathLength="1" /><path d={d} pathLength="1" /></g>;
+};
+
+export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, selected, anywhere, locked, onSpot, onToggleX, onKey }: Props) => {
   const t = useText();
   const blocked = useMemo(() => blockedCells(scene), [scene]);
   const placed = marks.at.filter((c) => c !== null);
-  const crossed = (c: Cell) => autoX && placed.some((p) => p !== c && (rowOf(p) === rowOf(c) || colOf(p) === colOf(c)));
+  const crossed = (c: Cell) => autoX && placed.some((p) => inLineWith(p, c));
   const token = useRef<SVGGElement>(null);
   const ring = useRef<SVGRectElement>(null);
   const pinged = ping && marks.at[ping.person];
@@ -238,7 +249,7 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
 
   return (
     <svg
-      className={`board${locked ? ' locked' : ''}`} viewBox={`-${MARGIN} -${MARGIN} ${PLAY_SIZE} ${PLAY_SIZE}`} tabIndex={0} role="application"
+      className={`board${locked ? ' locked' : ''}${anywhere ? ' anywhere' : ''}`} viewBox={`-${MARGIN} -${MARGIN} ${PLAY_SIZE} ${PLAY_SIZE}`} tabIndex={0} role="application"
       aria-label={t.board}
       onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}
     >
@@ -246,13 +257,12 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
       {marks.rows.map((mask, i) => <LineHead key={`r${i}`} kind="row" index={i} people={people} mask={mask} onSpot={onSpot} />)}
       <SceneLayer scene={scene} />
       {ALL.map((c) => {
-        if (blocked.has(c)) return null;
         const who = marks.at.indexOf(c);
         const x = colOf(c) * 100;
         const y = rowOf(c) * 100;
         return (
           <g
-            key={c} className="cell" transform={`translate(${x} ${y})`} aria-label={describe(c)}
+            key={c} className={`cell${blocked.has(c) ? ' blocked' : ''}`} transform={`translate(${x} ${y})`} aria-label={describe(c)}
             onClick={() => onSpot({ kind: 'cell', index: c })}
             onContextMenu={(e: MouseEvent) => { e.preventDefault(); onToggleX(c); }}
           >
@@ -261,8 +271,8 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
             {who < 0 && marks.notes[c] > 0 && people.map((p, i) => (marks.notes[c] & (1 << i)) !== 0 && (
               <text key={i} className="note pop" x={22 + (i % 3) * 28} y={NOTE_TOP + Math.floor(i / 3) * 20.5} textAnchor="middle">{p.initial}</text>
             ))}
-            {who < 0 && marks.x[c] && <path className="x-mark" d="M28 28L72 72M72 28L28 72" pathLength="1" />}
-            {who < 0 && !marks.x[c] && crossed(c) && <path className="x-mark auto" d="M38 38L62 62M62 38L38 62" pathLength="1" />}
+            {who < 0 && marks.x[c] && <Cross />}
+            {who < 0 && !marks.x[c] && crossed(c) && <Cross auto />}
             {who >= 0 && (
               <g transform="translate(5 3) scale(.9)">
                 <g key={who} ref={ping?.person === who ? token : undefined} className="token pop"><AvatarShape person={people[who]} id={who} /></g>

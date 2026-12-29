@@ -78,12 +78,16 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .cell { cursor: pointer; }
 .hit { fill: var(--accent); opacity: 0; transition: opacity .15s; }
 .board:not(.locked) .cell:hover .hit { opacity: .4; }
-.locked .cell { cursor: default; }
+.locked .cell, .board:not(.anywhere) .blocked { cursor: default; }
+.board:not(.anywhere) .blocked:hover .hit { opacity: 0 !important; }
 .note { font: 800 21px var(--font); fill: var(--mark); paint-order: stroke; stroke: var(--room-halo); stroke-width: 5; }
 .note.head { font-size: 20px; stroke: none; }
 .note.small { font-size: 17px; }
-.x-mark { fill: none; stroke: var(--mark); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1; animation: draw .25s ease-out; }
-.x-mark.auto { stroke-width: 6; opacity: .38; }
+.x-mark { fill: none; stroke: var(--cross); stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 3px 2px #0007); }
+.x-mark path { stroke-dasharray: 1; animation: draw .25s ease-out; }
+.x-mark .outline { stroke: #000; stroke-width: 15; }
+.x-mark.auto { stroke-width: 6; opacity: .6; }
+.x-mark.auto .outline { stroke-width: 11; }
 .pop { transform-box: fill-box; transform-origin: 50% 80%; animation: pop .32s cubic-bezier(.3, 1.7, .5, 1); }
 .wrong { fill: none; stroke: var(--bad); stroke-width: 8; animation: blink .5s 2; }
 .token { transform-box: fill-box; transform-origin: 50% 60%; }
@@ -124,23 +128,24 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
   .clues { grid-template-columns: repeat(2, minmax(0, 1fr)); --avatar: clamp(46px, min(8cqi, 6.5dvh), 88px); }
   .clue:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
-.clue { position: relative; background: var(--surface); border: var(--border); border-radius: calc(var(--radius) * 1.2); box-shadow: var(--shadow-small); transition: background-color .25s, transform .2s, box-shadow .2s, opacity .25s; animation: rise .45s ease-out backwards; animation-delay: calc(var(--i) * 45ms); }
+.clue { --card: var(--surface); position: relative; background: color-mix(in srgb, var(--card) calc(var(--fade, 1) * 100%), transparent); border: var(--border); border-radius: calc(var(--radius) * 1.2); box-shadow: var(--shadow-small); transition: background-color .25s, transform .2s, box-shadow .25s, border-color .25s, opacity .25s; animation: rise .45s ease-out backwards; animation-delay: calc(var(--i) * 45ms); }
 .clue:hover { transform: translateY(-2px); }
-.clue.selected { background: color-mix(in oklab, var(--person) var(--select-mix), var(--surface)); }
-/* Already on the board: out of the way, but still readable and clickable. */
-.clue.placed { opacity: .42; box-shadow: none; }
-.clue.placed.selected { opacity: .6; }
-.clue.placed:is(:hover, :focus-within:has(:focus-visible)) { opacity: .9; }
-.clue-main { font-size: inherit; width: 100%; height: 100%; justify-content: flex-start; gap: 12px; padding: 8px 48px 8px 10px; text-align: left; white-space: normal; font-weight: 500; background: none; border: 0; box-shadow: none; line-height: 1.35; color: inherit; }
+.clue.selected { --card: color-mix(in oklab, var(--person) var(--select-mix), var(--surface)); }
+/* Already on the board: out of the way, but still readable and clickable. Only the check mark stays clear, as it works now. */
+.clue.placed { --fade: .42; box-shadow: none; border-color: color-mix(in srgb, var(--line, transparent) calc(var(--fade) * 100%), transparent); }
+.clue.placed.selected { --fade: .6; }
+.clue.placed:is(:hover, :focus-within:has(:focus-visible)) { --fade: .9; }
+.clue.placed .clue-main { opacity: var(--fade); }
+.clue-main { font-size: inherit; width: 100%; height: 100%; justify-content: flex-start; gap: 12px; padding: 8px 48px 8px 10px; text-align: left; white-space: normal; font-weight: 500; background: none; border: 0; box-shadow: none; line-height: 1.35; color: inherit; transition: opacity .25s; }
 .clue-main:hover:not(:disabled), .clue-main:active:not(:disabled) { transform: none; }
 .clue-main[aria-pressed=true] { background: none; color: inherit; }
 .clue-main svg { flex: none; width: var(--avatar); height: var(--avatar); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1); }
 .clue:hover .clue-main svg, .clue.selected .clue-main svg { transform: scale(1.08) rotate(-3deg); }
 .clue-main b { display: block; font-family: var(--font-title); font-size: 1.1em; }
-.clue-main span { transition: opacity .25s; }
-.clue.ticked:not(.placed) .clue-main span { opacity: .45; }
 .tick { position: absolute; right: 10px; top: 50%; margin-top: -15px; width: 30px; min-height: 30px; height: 30px; padding: 0; border-radius: 50%; box-shadow: none; background: transparent; border: 2px solid var(--tick); color: transparent; }
-.tick:hover { color: var(--tick); }
+.tick:disabled { opacity: .3; }
+.clue.placed .tick:not([aria-pressed=true]) { border-color: var(--good); }
+.tick:hover:not(:disabled) { color: var(--good); }
 .tick[aria-pressed=true] { background: var(--good); border-color: var(--good); color: #fff; }
 
 .help { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px 36px; margin-top: 8px; }
@@ -174,11 +179,36 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor:
 .hint-count { color: var(--soft-ink); font-variant-numeric: tabular-nums; }
 /* The text scrolls if it has to, so that the buttons stay where they are. */
 .hint-text { flex: 1 1 0; min-height: 200px; overflow-y: auto; font-size: 18px; animation: fade .25s; }
-.hint-text details { margin-top: 12px; font-size: 16px; }
+.hint-text { display: flex; flex-direction: column; gap: 10px; }
+.hint-main { display: grid; gap: 10px; transition: opacity .2s; }
+.hint-main.aside { opacity: .4; }
+.hint-result { font-weight: 750; }
 .hint-text summary { cursor: pointer; font-weight: 650; }
-.hint-text ol { margin-top: 8px; padding-left: 26px; display: grid; gap: 6px; }
-.hint-cell { fill: var(--accent); opacity: .6; stroke: var(--wall); stroke-width: 4; }
-.hint-out { fill: none; stroke: var(--bad); stroke-width: 10; stroke-linecap: round; stroke-dasharray: 1; animation: draw .25s ease-out; }
+.hint-text details { font-size: 16px; }
+.hint-text .hint-tip { color: var(--soft-ink); font-size: 14px; margin-top: 4px; }
+.hint-text ol { margin-top: 6px; padding-left: 26px; display: grid; gap: 4px; }
+.hint-text details > div { margin-top: 10px; }
+.hint-basis { display: flex; width: 100%; margin-top: 8px; padding: 8px 12px; gap: 10px; align-items: flex-start; justify-content: flex-start; text-align: left; white-space: normal; font-weight: 500; line-height: 1.35; box-shadow: none; background: var(--bg); }
+.hint-basis svg { flex: none; }
+.hint-head { display: flex; align-items: center; gap: 12px; }
+.hint-head svg { flex: none; }
+.hint-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; }
+.hint-legend li { display: flex; align-items: center; gap: 8px; }
+.hint-legend i { width: 20px; height: 20px; border-radius: 5px; border: 2px solid; }
+.hint-legend .open { background: #58c97a80; border-color: #258a48; }
+.hint-legend .gone { background: #f0607880; border-color: #b52f48; }
+.hint-cell { stroke-width: 5; }
+.hint-cell.open { fill: #58c97a80; stroke: #258a48; }
+.hint-cell.gone { fill: #f0607880; stroke: #b52f48; stroke-linecap: round; }
+.hint-cell.gone path { stroke-width: 9; }
+/* Everything needed to compare results is on here, so it has to stay readable in a screenshot. */
+.win .dialog-body > :not(.confetti) { position: relative; }
+.stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; width: 100%; }
+.stats > div { flex: 1 1 100px; padding: 10px 12px; border-radius: var(--radius); background: var(--bg); }
+.stats dt { color: var(--soft-ink); font-size: 14px; }
+.stats dd { margin: 0; font: var(--title-weight) 24px/1.25 var(--font-title); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stats small { display: block; font: 600 14px/1.3 var(--font); }
+.same { color: var(--soft-ink); font-size: 14px; }
 .win .dialog-body { justify-items: center; text-align: center; padding: 32px 24px; position: relative; }
 .win .dialog-body > svg { animation: bounce 1.4s ease-in-out infinite; }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

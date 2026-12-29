@@ -12,7 +12,7 @@
   --track: #ecdde8; --tick: #d8c6da; --backdrop: #fcebf1cc; --select-mix: 45%;
   --floor-0: #fde2e8; --floor-1: #ddebfb; --floor-2: #fdf0cf; --floor-3: #dcf2df; --floor-4: #eae0fa; --floor-5: #fde6d3; --floor-6: #d5f0ee;
   --grid: #ffffffb0; --wall: #8d7ba3; --wall-width: 11; --window: #c9ecfa; --room-ink: #6d5c80; --room-halo: #ffffffa0;
-  --mark: #7a6690; --obj-line: none; --obj-width: 0;
+  --mark: #7a6690; --cross: #f27a99; --obj-line: none; --obj-width: 0;
 }
 :root[data-look=dollhouse][data-theme=dark] {
   color-scheme: dark; --input-border: 2px solid #55486b;
@@ -22,7 +22,7 @@
   --good-soft: #2f5344; --good-ink: #c9f2d6; --bad: #f58aa0; --bad-soft: #63314a; --bad-ink: #ffd7de;
   --track: #564a6b; --tick: #7c6d92; --backdrop: #1c1726cc; --select-mix: 32%;
   --floor-0: #5b4055; --floor-1: #3f4c6c; --floor-2: #5b5145; --floor-3: #3f5852; --floor-4: #4f4570; --floor-5: #5f4a4b; --floor-6: #3b5662;
-  --grid: #ffffff16; --wall: #c9b6e0; --window: #8fcbe6; --room-ink: #eadff5; --room-halo: #2b243890; --mark: #efe2fa;
+  --grid: #ffffff16; --wall: #c9b6e0; --window: #8fcbe6; --room-ink: #eadff5; --room-halo: #2b243890; --mark: #efe2fa; --cross: #ff9ab2;
 }
 
 /* ---------- Sticker book: chunky outlines, solid drop shadows, slightly tilted clue stickers ---------- */
@@ -37,7 +37,7 @@
   --track: #e6e1fa; --tick: #453a66; --backdrop: #453a6699; --select-mix: 60%;
   --floor-0: #fff6dd; --floor-1: #e3f7ee; --floor-2: #ffe6ec; --floor-3: #e6eeff; --floor-4: #fff0e2; --floor-5: #efe6ff; --floor-6: #e2f5fb;
   --grid: #453a661c; --wall: #453a66; --wall-width: 12; --window: #a9e2fa; --room-ink: #5a4f80; --room-halo: #ffffffc0;
-  --mark: #ff6f95; --ping: #ff6f95; --obj-line: #453a66; --obj-width: 4.500;
+  --mark: #ff6f95; --cross: #ff6f95; --ping: #ff6f95; --obj-line: #453a66; --obj-width: 4.500;
 }
 :root[data-look=stickers] body { background-image: radial-gradient(var(--dots, #c6bcf6) 3px, transparent 3.500px); background-size: 28px 28px; }
 :root[data-look=stickers][data-theme=dark] {
@@ -47,7 +47,7 @@
   --good-soft: #2f6a58; --good-ink: #d2ffe9; --bad-soft: #7d3558; --bad-ink: #ffdfe6;
   --track: #2c2550; --tick: #b3a6de; --backdrop: #17122ab3; --select-mix: 38%;
   --floor-0: #5f5676; --floor-1: #436577; --floor-2: #6b4a72; --floor-3: #475592; --floor-4: #6d5570; --floor-5: #59489a; --floor-6: #41638c;
-  --grid: #17122a30; --wall: #17122a; --room-ink: #f1eaff; --room-halo: #2b244a90; --mark: #ffa3bb; --obj-line: #241d3d;
+  --grid: #17122a30; --wall: #17122a; --room-ink: #f1eaff; --room-halo: #2b244a90; --mark: #ffa3bb; --cross: #ffa3bb; --obj-line: #241d3d;
 }
 [data-look=stickers] button:hover:not(:disabled) { transform: translate(-1px, -1px); }
 [data-look=stickers] button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
@@ -55,15 +55,17 @@
 @media (max-height: 1000px) { [data-look=stickers] .clues { gap: 10px 14px; } }
 [data-look=stickers] .clue:nth-child(odd) { rotate: -.7deg; }
 [data-look=stickers] .clue:nth-child(3n) { rotate: .8deg; }
-[data-look=stickers] .clue { background: color-mix(in oklab, var(--person) 22%, var(--surface)); }
-[data-look=stickers] .clue.selected { background: color-mix(in oklab, var(--person) var(--select-mix), var(--surface)); }
+[data-look=stickers] .clue { --card: color-mix(in oklab, var(--person) 22%, var(--surface)); }
+[data-look=stickers] .clue.selected { --card: color-mix(in oklab, var(--person) var(--select-mix), var(--surface)); }
+/* Every sticker has its own colour, so the selected one stands out by its border and shadow. */
+[data-look=stickers] .clue.selected { border-color: var(--person); box-shadow: 5px 5px 0 var(--person); }
 [data-look=stickers] .clue-main:active:not(:disabled) { transform: none; }
 
 /* ---------- Toy box: wooden peg dolls, patterned floors, suspects on both sides of the board ---------- */
 :root[data-look=toybox] {
   color-scheme: light;
   --font: 'Quicksand Variable', sans-serif; --font-title: 'Quicksand Variable', sans-serif; --title-weight: 750;
-  --radius: 22px; --border: 2px solid #c9dfe6; --input-border: var(--border);
+  --radius: 22px; --line: #c9dfe6; --border: 2px solid var(--line); --input-border: var(--border);
   --bg: #e2f2f6; --surface: #fbfeff; --ink: #35505c; --soft-ink: #5f7c88;
   --accent: #4f9fb0; --on-accent: #ffffff; --accent-soft: #ffe3a8; --on-soft: #634a16; --focus: #f29a76;
   --shadow: 0 6px 0 #c9dfe6; --shadow-small: 0 3px 0 #c9dfe6;
@@ -71,17 +73,17 @@
   --track: #cfe3e9; --tick: #bcd5dd; --backdrop: #e2f2f6cc; --select-mix: 38%;
   --floor-0: #fbeedd; --floor-1: #e3f1ec; --floor-2: #f9e7e6; --floor-3: #e6edf8; --floor-4: #f6f1d9; --floor-5: #eee8f5; --floor-6: #dff0f4;
   --pattern: #35505c12; --grid: #35505c18; --wall: #b98f6b; --wall-width: 14; --window: #bfe6f5; --room-ink: #4c6672; --room-halo: #ffffffc0;
-  --mark: #dd7a5f; --obj-line: #7a5b4766; --obj-width: 2.500;
+  --mark: #dd7a5f; --cross: #f0846a; --obj-line: #7a5b4766; --obj-width: 2.500;
 }
 :root[data-look=toybox][data-theme=dark] {
-  color-scheme: dark; --border: 2px solid #35566a; --input-border: 2px solid #44697f;
+  color-scheme: dark; --line: #35566a; --input-border: 2px solid #44697f;
   --bg: #1b303d; --surface: #274252; --ink: #eaf6fa; --soft-ink: #a5c3d0;
   --accent: #8fd0dd; --on-accent: #14303a; --accent-soft: #8a6a34; --on-soft: #fff0cf; --focus: #ffb491;
   --shadow: 0 6px 0 #142530; --shadow-small: 0 3px 0 #142530;
   --good-soft: #2d5a4a; --good-ink: #d3f6df; --bad: #f59382; --bad-soft: #6a3a38; --bad-ink: #ffe0da;
   --track: #3c5d70; --tick: #5d8296; --backdrop: #12222cbf; --select-mix: 30%;
   --floor-0: #4f4a4a; --floor-1: #345454; --floor-2: #54444f; --floor-3: #3a4c68; --floor-4: #504f42; --floor-5: #484765; --floor-6: #2f5566;
-  --pattern: #ffffff0c; --grid: #ffffff12; --wall: #d3a981; --window: #8ccbe2; --room-ink: #e2eff5; --room-halo: #1b303d90; --mark: #ffb29c; --obj-line: #1b303d80;
+  --pattern: #ffffff0c; --grid: #ffffff12; --wall: #d3a981; --window: #8ccbe2; --room-ink: #e2eff5; --room-halo: #1b303d90; --mark: #ffb29c; --cross: #ffb29c; --obj-line: #1b303d80;
 }
 [data-look=toybox] .patterns { display: block; }
 [data-look=toybox] pattern { fill: var(--pattern); }
@@ -92,7 +94,7 @@
 }
 
 :root[data-theme=dark] .clue.placed:not(.selected, :hover) {
-  opacity: .4;
+  --fade: .4;
   border-color: transparent;
 }
 

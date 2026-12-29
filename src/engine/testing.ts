@@ -1,7 +1,9 @@
 import { expect } from 'vitest';
+import { TEXTS } from '../i18n';
 import { type Prim, allPrims, buildGeometry, holds } from './clues';
 import { type Cell, CELLS, colOf, has, rowOf } from './grid';
 import { generatePuzzle } from './generate';
+import { type Finding, placeNext } from './hints';
 import { buildProblem, solve } from './solver';
 import { PEOPLE, type Puzzle, VICTIM } from './types';
 
@@ -66,5 +68,43 @@ export const expectValid = (puzzle: Puzzle, plainCheck: boolean): void => {
 export const checkBatch = (difficulty: number, allowGuessing: boolean, count: number, plainCheck = true): void => {
   for (let i = 0; i < count; i++) {
     expectValid(generatePuzzle({ seed: `test-${i}`, difficulty, allowGuessing }), plainCheck);
+  }
+};
+
+/** Follow the hints from an empty board to the solution. */
+export const checkHints = (puzzle: Puzzle): void => {
+  const free = Array.from({ length: CELLS }, (_, c) => c).filter((c) => has(buildGeometry(puzzle.scene).free, c));
+  const at: (Cell | null)[] = new Array(PEOPLE).fill(null);
+  while (at.includes(null)) {
+    const { person, steps } = placeNext(puzzle, at);
+    expect(at[person]).toBeNull();
+
+    // What is shown for each person always continues where the last finding about them stopped.
+    const left = new Map<number, Cell[]>();
+    const follow = ({ about, open, gone, reasons }: Finding) => {
+      const before = left.get(about) ?? free;
+      expect([...open, ...gone].sort((a, b) => a - b)).toEqual(before);
+      expect(gone.length).toBeGreaterThan(0);
+      expect(open).toContain(puzzle.solution[about]);
+      left.set(about, open);
+      for (const text of Object.values(TEXTS)) {
+        for (const r of reasons) {
+          for (const x of [r, ...r.type === 'whatIf' ? r.then : []]) expect(text.hintText(x, puzzle)).not.toMatch(/undefined|NaN|\[object/);
+        }
+      }
+      if (!puzzle.allowGuessing) expect(reasons.some((r) => r.type === 'try')).toBe(false);
+    };
+    for (const step of steps) {
+      expect(step.about).toBe(person);
+      for (const x of step.basis) {
+        expect(x.about).not.toBe(person);
+        follow(x);
+      }
+      follow(step);
+    }
+    // Exactly one cell is left at the end, and not earlier.
+    expect(steps.map(({ open }) => open.length === 1)).toEqual(steps.map((_, i) => i === steps.length - 1));
+    expect(steps[steps.length - 1].open).toEqual([puzzle.solution[person]]);
+    at[person] = puzzle.solution[person];
   }
 };

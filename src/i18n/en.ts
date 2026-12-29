@@ -1,5 +1,5 @@
-import type { Axis, Reason } from '../engine/hints';
-import { type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement, VICTIM } from '../engine/types';
+import type { Axis, Reason, Said } from '../engine/hints';
+import { type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement } from '../engine/types';
 import { inReadingOrder } from './order';
 
 const landmarks: Record<Landmark, string> = {
@@ -49,36 +49,37 @@ const lineName = (axis: Axis, lines: number[]): string =>
   `${axis === 'row' ? 'row' : 'column'}${lines.length > 1 ? 's' : ''} ${list(lines.map((l) => l + 1))}`;
 const cellName = (c: number): string => `row ${Math.floor(c / 9) + 1}, column ${(c % 9) + 1}`;
 
-/** One step of the solution. The board next to it shows which cells are marked and crossed out. */
-const hint = (r: Reason, { scene, people, clues }: Puzzle): string => {
+/** One reason in the solution. */
+const hint = (r: Reason, { scene, people }: Puzzle): string => {
   const name = (p: PersonId) => people[p].name;
-  const quote = (p: PersonId) => `${name(p)}: "${p === VICTIM ? victimClue : clueText(p, clues[p], scene, people)}"`;
+  const said = (p: PersonId, clue: Said) => `${name(p)} was ${clue ? phrase(clue, scene, people) : 'alone in a room with the murderer'}`;
   const room = (i: number) => inRoom(scene.rooms[i].name);
   switch (r.type) {
-    case 'clue': return `${quote(r.p)} Only the marked cells fit that.`;
-    case 'onlyOne': return `${quote(r.p)} So nobody else can be in the crossed-out cells.`;
-    case 'pair': return `${quote(r.p)} If ${name(r.x)} were in a crossed-out cell, there would be no cell for ${name(r.other)} that makes this true.`;
+    case 'clue':
+    case 'onlyOne': return `${said(r.p, r.clue)}.`;
+    case 'pair': return `${said(r.p, r.clue)}${r.placed ? '' : `, wherever ${name(r.other)} was`}.`;
+    case 'taken': return `${list(r.who.map(name))} ${r.who.length > 1 ? 'are placed, so their rows and columns are' : 'is placed, so that row and column are'} taken.`;
+    case 'sure': return `The only cell left for ${name(r.p)} is ${cellName(r.cell)}, so nobody else can be in that row or column.`;
     case 'line': return `${name(r.p)} is certainly in ${lineName(r.axis, [r.line])}, so nobody else can be there.`;
     case 'onlyInLine': return `Somebody has to be in ${lineName(r.axis, [r.line])}, and only ${name(r.p)} still can be.`;
     case 'roomFull': return r.count === 1 ? `${name(r.p)} was alone ${room(r.room)}, so nobody else can be there.`
-      : `${quote(r.p)} That was ${room(r.room)}, and everyone who was there is already known. Nobody else can be in that room.`;
-    case 'roomNeeds': return `${quote(r.p)} That was ${room(r.room)}. Only ${list(r.who.map(name))} can still be there too, so ${r.who.length > 1 ? 'they all were' : 'that is who it was'}.`;
-    case 'notInRoom': return `${quote(r.p)} That can't be ${room(r.room)}: ${r.because === 'many' ? 'too many other people are certainly there' : 'not enough other people can be there'}.`;
-    case 'noPartner': return `${quote(r.p)} Nobody else could be that someone ${list(r.rooms.map(room))}, so ${name(r.p)} wasn't there.`;
-    case 'partner': return `${quote(r.p)} That someone can only be ${name(r.who)}, who must then be in a marked cell.`;
+      : `${said(r.p, r.clue)}. That was ${room(r.room)}, and everyone who was there is already known, so nobody else can be there.`;
+    case 'roomNeeds': return `${said(r.p, r.clue)}. That was ${room(r.room)}. Only ${list(r.who.map(name))} can still be there too, so ${r.who.length > 1 ? 'they all were' : 'that is who it was'}.`;
+    case 'notInRoom': return `${said(r.p, r.clue)}. That can't be ${room(r.room)}: ${r.because === 'many' ? 'too many other people are certainly there' : 'not enough other people can be there'}.`;
+    case 'noPartner': return `${said(r.p, r.clue)}. Nobody else could be that someone ${list(r.rooms.map(room))}, so ${name(r.p)} wasn't there.`;
+    case 'partner': return `${said(r.p, r.clue)}. That someone can only be ${name(r.who)}.`;
     case 'groupFills': return `${list(r.who.map(name))} are certainly in ${lineName(r.axis, r.lines)}. They fill them, so nobody else can be there.`;
     case 'groupOnly': return `Only ${list(r.who.map(name))} can still be in ${lineName(r.axis, r.lines)}. It takes all of them to fill those, so they are nowhere else.`;
-    case 'crossing': return `In ${lineName(r.axis, r.lines)}, the only cells left are in ${lineName(r.axis === 'row' ? 'col' : 'row', r.crossing)}. `
-      + `Whoever is there fills ${r.crossing.length > 1 ? 'those' : 'that'}, so the crossed-out cells are impossible.`;
+    case 'crossing': {
+      const crossing = lineName(r.axis === 'row' ? 'col' : 'row', r.crossing);
+      return `In ${lineName(r.axis, r.lines)}, the only cells left are in ${crossing}. Whoever is there fills ${crossing}, so nobody can be anywhere else in ${r.crossing.length > 1 ? 'those' : 'it'}.`;
+    }
     case 'whatIf': {
-      const where = r.cells.length > 1 ? 'in one of the crossed-out cells' : `in ${cellName(r.cells[0])}`;
       const clash = r.clash.type === 'nowhere' ? `there would be no cell left for ${name(r.clash.p)}`
         : `nobody could be in ${lineName(r.clash.axis, [r.clash.line])}`;
-      return `Suppose ${name(r.p)} was ${where}. Then ${r.then.length ? 'sooner or later ' : ''}${clash}. So ${name(r.p)} wasn't there.`;
+      return `Suppose ${name(r.p)} was in ${r.cells.map(cellName).join(' or ')}. Then ${r.then.length ? 'sooner or later ' : ''}${clash}. So ${name(r.p)} wasn't there.`;
     }
-    case 'place': return `Only one cell is left for ${name(r.p)}: ${cellName(r.cell)}.`;
-    case 'try': return `This is where guessing starts. Of the cells left for ${name(r.p)}, only ${cellName(r.cell)} leads to a solution.`;
-    case 'murderer': return `Everyone is placed. ${name(r.p)} was alone with ${name(VICTIM)}, so ${name(r.p)} is the murderer!`;
+    case 'try': return `This is where guessing starts: logic alone leaves several cells for ${name(r.p)}, and only one of them leads to a solution.`;
   }
 };
 
@@ -96,7 +97,7 @@ export const en = {
 
   clue: clueText,
   victimClue,
-  tickClue: (name: string): string => `Tick off ${name}'s clue`,
+  tickClue: (name: string): string => `${name} is certainly there: cross out the rest of the row and column`,
 
   rulesTitle: 'Rules',
   rules: [
@@ -112,6 +113,7 @@ export const en = {
   blockedObjects: 'Nobody can be on these',
   keys: 'Right-click crosses out a cell. On the board, use the arrow keys, a letter to place that person, '
     + 'Shift and a letter for a note, X to cross out, and Backspace to clear. '
+    + 'The check mark next to somebody on the board crosses out the rest of their row and column. '
     + 'Click the number of a row or column to note who is in it.',
 
   board: 'Puzzle board. Move with the arrow keys, press a letter to place that person, X to cross out.',
@@ -145,8 +147,19 @@ export const en = {
   check: 'Check',
   hint: 'Hint',
   hintTitle: 'Step by step',
-  hintStep: (n: number, total: number): string => `Step ${n} of ${total}`,
-  hintHow: (n: number): string => `Show how (${n} ${n === 1 ? 'step' : 'steps'})`,
+  hintPlacing: (name: string): string => `Placing ${name}`,
+  hintCount: (person: number, people: number, step: number, steps: number): string =>
+    `Person ${person} of ${people}, step ${step} of ${steps}`,
+  hintOpen: (name: string): string => `${name} can be here`,
+  hintGone: 'Just ruled out',
+  hintGreen: (name: string): string => `So ${name} has to be in one of the green cells.`,
+  hintRed: 'That rules out the red cells.',
+  hintTry: (name: string): string => `Try ${name} in the red cells, one after the other. Every time, something becomes impossible.`,
+  hintPlaced: (name: string, cell: number): string => `Only one cell is left, so this is where ${name} was: ${cellName(cell)}.`,
+  hintWhy: 'How do we know?',
+  hintShow: 'Click somebody to see their cells on the board.',
+  hintMurderer: (murderer: string, victim: string): string =>
+    `Everyone is placed. ${murderer} was alone with ${victim}, so ${murderer} is the murderer!`,
   back: 'Back',
   next: 'Next',
   close: 'Close',
@@ -163,10 +176,13 @@ export const en = {
   verdict: (murderer: string, victim: string, room: string): string => `${murderer} murdered ${victim} ${inRoom(room)}.`,
   solved: 'Solved',
   itWas: (murderer: string): string => `It was ${murderer}!`,
-  winDetails: (victim: string, room: string, time: string): string => {
+  winDetails: (victim: string, room: string): string => {
     const where = inRoom(room);
-    return `${where.charAt(0).toUpperCase()}${where.slice(1)}, alone with ${victim}. You solved it in ${time}.`;
+    return `${where.charAt(0).toUpperCase()}${where.slice(1)}, alone with ${victim}.`;
   },
+  time: 'Time',
+  samePuzzle: (target: number, guessing: boolean): string =>
+    `To play the same puzzle, use this seed with difficulty ${target}${guessing ? ' and allow guessing' : ''}.`,
   lookAtBoard: 'Look at the board',
 
   failed: 'Generating the puzzle failed. Please try again.',
@@ -184,12 +200,11 @@ export const en = {
   paper: {
     openObjects: 'People can be on',
     blockedObjects: 'Nobody can be on',
-    rating: (band: string, score: number): string => `${band}, difficulty ${score}`,
     murdererWas: 'The murderer was',
     solution: (title: string): string => `Solution: ${title}`,
     answer: (murderer: string, room: string): string => `The murderer was ${murderer}, ${inRoom(room)}.`,
     footer: (seed: string, target: number, guessing: boolean): string =>
-      `Seed ${seed} · set to ${target}${guessing ? ' · guessing allowed' : ''}`,
+      `Seed: ${seed} · set to ${target}${guessing ? ' · guessing allowed' : ''}`,
   },
 };
 

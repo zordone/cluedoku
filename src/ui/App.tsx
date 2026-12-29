@@ -17,7 +17,9 @@ import { bandOf, formatTime, objectsIn } from './labels';
 type Tool = { kind: 'person'; id: PersonId } | { kind: 'x' } | { kind: 'erase' }
   /** Notes for one person, or ask who on every click. */
   | { kind: 'note'; id: PersonId | null };
-interface Preferences { difficulty: number; allowGuessing: boolean; autoX: boolean; printSolution: boolean }
+interface Preferences { difficulty: number; allowGuessing: boolean; autoCross: boolean; printSolution: boolean }
+
+const DEFAULTS: Preferences = { difficulty: 30, allowGuessing: false, autoCross: false, printSolution: false };
 
 const EVERYONE: PersonId[] = [...SUSPECT_IDS, VICTIM];
 
@@ -49,19 +51,21 @@ const Clues = ({ game, ids, selected, onSelect, onTick, children }: {
   game: Game; ids: PersonId[]; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void; children?: ReactNode;
 }) => {
   const t = useText();
-  const { puzzle: { people, clues, scene }, ticks, marks, status } = game;
+  const { puzzle: { people, clues, scene }, marks, status } = game;
+  const { ticks } = marks;
   return (
     <div className="people"><ul className="clues">
       {ids.map((p) => ({ p, person: people[p] })).map(({ p, person }) => (
         <li
           key={person.initial} style={{ '--person': PERSON_COLORS[p], '--i': p } as CSSProperties}
-          className={`clue${selected === p ? ' selected' : ''}${ticks[p] ? ' ticked' : ''}${status === 'playing' && marks.at[p] !== null ? ' placed' : ''}`}
+          className={`clue${selected === p ? ' selected' : ''}${status === 'playing' && marks.at[p] !== null ? ' placed' : ''}`}
         >
           <button className="clue-main" aria-pressed={selected === p} onClick={() => onSelect(p)}>
             <Avatar person={person} id={p} />
             <span><b>{t.person(person.name)}</b>{p === VICTIM ? t.victimClue : t.clue(p, clues[p], scene, people)}</span>
           </button>
-          <button className="tick" aria-pressed={ticks[p]} aria-label={t.tickClue(person.name)} onClick={() => onTick(p)}>
+          <button className="tick" disabled={status !== 'playing' || marks.at[p] === null} aria-pressed={ticks[p]}
+            aria-label={t.tickClue(person.name)} title={t.tickClue(person.name)} onClick={() => onTick(p)}>
             <UiIcon name="check" size={16} />
           </button>
         </li>
@@ -121,7 +125,9 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
 
   const act = (spot: Spot, how: Tool) => {
     const { kind, index } = spot;
-    if (!playing || (kind === 'cell' && blocked.has(index))) return;
+    if (!playing) return;
+    // Nobody can be on some cells, but crossing them out is fine.
+    if (kind === 'cell' && blocked.has(index) && how.kind !== 'x' && how.kind !== 'erase') return setPicking(null);
     if (how.kind === 'erase') dispatch({ type: 'erase', spot });
     else if (how.kind === 'note' && how.id !== null) note(spot, how.id);
     else if (how.kind === 'note' || kind !== 'cell') {
@@ -232,8 +238,8 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
         <section className="stage">
           <div className="board-frame"><div className="board-wrap" ref={stage}>
             <Board
-              scene={scene} people={people} marks={marks} autoX={prefs.autoX} wrong={wrong} cursor={cursor} ping={ping}
-              selected={selected} locked={!playing}
+              scene={scene} people={people} marks={marks} autoX={prefs.autoCross} wrong={wrong} cursor={cursor} ping={ping}
+              selected={selected} anywhere={tool.kind === 'x' || tool.kind === 'erase'} locked={!playing}
               onSpot={(s) => { setCursor(s.kind === 'cell' ? s.index : null); act(s, tool); }}
               onToggleX={(c) => act({ kind: 'cell', index: c }, { kind: 'x' })} onKey={onKey}
             />
@@ -247,9 +253,9 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
           <div className="case">
             <h2>{t.title(scene.title)}</h2>
             <p>
-              <span>{t.bands[bandOf(rating.score)]}, {rating.score}</span>
+              <span>{t.bands[bandOf(rating.score)]}: {rating.score}</span>
               {rating.needsGuessing && <span>{t.needsGuessing}</span>}
-              <span>{t.seed} <code>{puzzle.seed}</code></span>
+              <span>{t.seed}: <code>{puzzle.seed}</code></span>
               <span className="time">{formatTime(game.seconds)}</span>
             </p>
           </div>
@@ -269,7 +275,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
               <button onClick={() => setHinting(true)}><UiIcon name="bulb" />{t.hint}</button>
               {playing && <ConfirmButton question={t.revealQuestion} onConfirm={() => dispatch({ type: 'reveal' })}><UiIcon name="eye" />{t.reveal}</ConfirmButton>}
             </div>
-            <Toggle checked={prefs.autoX} onChange={(autoX) => setPrefs({ ...prefs, autoX })}>{t.autoX}</Toggle>
+            <Toggle checked={prefs.autoCross} onChange={(autoCross) => setPrefs({ ...prefs, autoCross })}>{t.autoX}</Toggle>
           </div>
           <div className="status">
             <div aria-live="polite">
@@ -303,12 +309,18 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
           <p className="keys">{t.keys}</p>
         </section>
       </main>
-      {hinting && <HintDialog puzzle={puzzle} at={marks.at} onClose={() => setHinting(false)} />}
+      {hinting && <HintDialog puzzle={puzzle} at={playing ? marks.at : null} onClose={() => setHinting(false)} />}
       <Dialog open={celebrate} onClose={() => setCelebrate(false)} className="win" label={t.solved}>
         <Confetti />
         <Avatar person={people[murderer]} id={murderer} size={128} />
         <h2>{t.itWas(people[murderer].name)}</h2>
-        <p>{t.winDetails(people[VICTIM].name, crimeRoom, formatTime(game.seconds))}</p>
+        <p>{t.winDetails(people[VICTIM].name, crimeRoom)}</p>
+        <dl className="stats">
+          <div><dt>{t.time}</dt><dd>{formatTime(game.seconds)}</dd></div>
+          <div><dt>{t.difficulty}</dt><dd>{rating.score}<small>{t.bands[bandOf(rating.score)]}</small></dd></div>
+          <div><dt>{t.seed}</dt><dd><code>{puzzle.seed}</code></dd></div>
+        </dl>
+        <p className="same">{t.samePuzzle(puzzle.target, puzzle.allowGuessing)}</p>
         <button className="primary" onClick={() => setCelebrate(false)}>{t.lookAtBoard}</button>
       </Dialog>
     </>
@@ -317,8 +329,8 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
 
 export const App = () => {
   const [game, dispatch] = useGame();
-  const [prefs, setPrefs] = useStored<Preferences>('murdoku.preferences.v1',
-    { difficulty: 30, allowGuessing: false, autoX: true, printSolution: false });
+  const [storedPrefs, setPrefs] = useStored<Partial<Preferences>>('murdoku.preferences.v1', DEFAULTS);
+  const prefs: Preferences = { ...DEFAULTS, ...storedPrefs };
   const [theme, setTheme] = useStored<'light' | 'dark'>('murdoku.theme', () =>
     (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   const [look, setLook] = useStored<Look>('murdoku.look', 'dollhouse');

@@ -1,5 +1,5 @@
-import type { Axis, Reason } from '../engine/hints';
-import { type Direction, type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement, VICTIM } from '../engine/types';
+import type { Axis, Reason, Said } from '../engine/hints';
+import { type Direction, type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement } from '../engine/types';
 import type { Text } from './en';
 import { inReadingOrder } from './order';
 
@@ -49,7 +49,8 @@ export const ROOMS: Record<string, [name: string, inside: string]> = {
 export const TITLES: Record<string, string> = {
   'Murder at the Manor': 'Gyilkosság az udvarházban',
   'The Last Weekend': 'Az utolsó hétvége',
-  'A Death in the Family': 'Haláleset a családban',
+  'A Death in the Family': '' +
+    'Haláleset a családban',
   'The Cold Inheritance': 'A hideg örökség',
   Terminated: 'Végleges felmondás',
   'The Final Meeting': 'Az utolsó értekezlet',
@@ -198,35 +199,38 @@ const inLines = (axis: Axis, lines: number[]): string =>
   `${list(lines.map((l) => nth(l + 1)))} ${axis === 'row' ? 'sorban' : 'oszlopban'}`;
 const cellName = (c: number): string => `${Math.floor(c / 9) + 1}. sor, ${(c % 9) + 1}. oszlop`;
 
-const hint = (r: Reason, { scene, people, clues }: Puzzle): string => {
+const hint = (r: Reason, { scene, people }: Puzzle): string => {
   const name = (p: PersonId) => person(people[p].name);
   const names = (who: PersonId[]) => list(who.map(name));
-  const quote = (p: PersonId) => `${name(p)}: „${p === VICTIM ? victimClue : clueText(clues[p], scene, people)}”`;
+  const said = (p: PersonId, clue: Said) =>
+    `${name(p)}: „${capital(clue ? clause(clue, scene, people) : 'kettesben volt egy helyiségben a gyilkossal')}.”`;
   const room = (i: number) => inRoom(scene.rooms[i].name);
   switch (r.type) {
-    case 'clue': return `${quote(r.p)} Ennek csak a megjelölt mezők felelnek meg.`;
-    case 'onlyOne': return `${quote(r.p)} A kihúzott mezőkben tehát senki más nem lehet.`;
-    case 'pair': return `${quote(r.p)} Ha ${name(r.x)} egy kihúzott mezőben lenne, ${name(r.other)} sehol sem lehetne úgy, hogy ez igaz legyen.`;
+    case 'clue':
+    case 'onlyOne': return said(r.p, r.clue);
+    case 'pair': return `${said(r.p, r.clue)}${r.placed ? '' : ` Bárhol volt is pontosan ${name(r.other)}, ennek igaznak kell lennie.`}`;
+    case 'taken': return r.who.length > 1 ? `${names(r.who)} már a helyükön vannak, a soraik és az oszlopaik tehát foglaltak.`
+      : `${names(r.who)} már a helyén van, a sora és az oszlopa tehát foglalt.`;
+    case 'sure': return `${name(r.p)} már csak itt lehet: ${cellName(r.cell)}. Abban a sorban és oszlopban tehát senki más nem lehet.`;
     case 'line': return `${name(r.p)} biztosan ${inLines(r.axis, [r.line])} van, tehát ott senki más nem lehet.`;
     case 'onlyInLine': return `${capital(inLines(r.axis, [r.line]))} is van valaki, és ott már csak ${name(r.p)} lehet.`;
     case 'roomFull': return r.count === 1 ? `${name(r.p)} egyedül volt ${room(r.room)}, tehát ott senki más nem lehet.`
-      : `${quote(r.p)} Ez ${room(r.room)} volt, és már mindenki megvan, aki ott volt. Oda más nem kerülhet.`;
-    case 'roomNeeds': return `${quote(r.p)} Ez ${room(r.room)} volt. Ott rajta kívül már csak ${names(r.who)} lehet, tehát ${r.who.length > 1 ? 'mind ott voltak' : 'ott is volt'}.`;
-    case 'notInRoom': return `${quote(r.p)} Ez nem ${room(r.room)} volt: ${r.because === 'many' ? 'ott már biztosan túl sokan vannak' : 'ott nem lehetnek elegen'}.`;
-    case 'noPartner': return `${quote(r.p)} Ilyen valaki nem lehet ${list(r.rooms.map(room))}, tehát ${name(r.p)} nem ott volt.`;
-    case 'partner': return `${quote(r.p)} Ez a valaki csak ${name(r.who)} lehet, tehát ${name(r.who)} egy megjelölt mezőben van.`;
+      : `${said(r.p, r.clue)} Ez ${room(r.room)} volt, és már mindenki megvan, aki ott volt. Oda más nem kerülhet.`;
+    case 'roomNeeds': return `${said(r.p, r.clue)} Ez ${room(r.room)} volt. Ott rajta kívül már csak ${names(r.who)} lehet, tehát ${r.who.length > 1 ? 'mind ott voltak' : 'ott is volt'}.`;
+    case 'notInRoom': return `${said(r.p, r.clue)} Ez nem ${room(r.room)} volt: ${r.because === 'many' ? 'ott már biztosan túl sokan vannak' : 'ott nem lehetnek elegen'}.`;
+    case 'noPartner': return `${said(r.p, r.clue)} Ilyen valaki nem lehet ${list(r.rooms.map(room))}, tehát ${name(r.p)} nem ott volt.`;
+    case 'partner': return `${said(r.p, r.clue)} Ez a valaki csak ${name(r.who)} lehet.`;
     case 'groupFills': return `${names(r.who)} biztosan ${inLines(r.axis, r.lines)} van. Ezzel ott minden hely betelt, senki más nem lehet ott.`;
     case 'groupOnly': return `${capital(inLines(r.axis, r.lines))} már csak ${names(r.who)} lehet. Mindannyian kellenek oda, tehát máshol nem lehetnek.`;
-    case 'crossing': return `${capital(inLines(r.axis, r.lines))} már csak ${inLines(r.axis === 'row' ? 'col' : 'row', r.crossing)} maradt mező. `
-      + 'Akik ott vannak, elfoglalják ezeket a helyeket, tehát a kihúzott mezők kiesnek.';
-    case 'whatIf': {
-      const where = r.cells.length > 1 ? 'az egyik kihúzott mezőben volt' : `itt volt: ${cellName(r.cells[0])}`;
-      const clash = r.clash.type === 'nowhere' ? `${name(r.clash.p)} sehol sem lehetne` : `${inLines(r.clash.axis, [r.clash.line])} senki sem lehetne`;
-      return `Tegyük fel, hogy ${name(r.p)} ${where}. Akkor ${r.then.length ? 'előbb-utóbb az jön ki, hogy ' : ''}${clash}. Tehát ${name(r.p)} nem ott volt.`;
+    case 'crossing': {
+      const crossing = inLines(r.axis === 'row' ? 'col' : 'row', r.crossing);
+      return `${capital(inLines(r.axis, r.lines))} már csak ${crossing} maradt mező. Aki ott van, elfoglalja a helyet, tehát ${crossing} máshol senki sem lehet.`;
     }
-    case 'place': return `Már csak egy mező maradt, ahol ${name(r.p)} lehet: ${cellName(r.cell)}.`;
-    case 'try': return `Innen már találgatni kell. A mezők közül, ahol ${name(r.p)} lehet, csak ez vezet megoldásra: ${cellName(r.cell)}.`;
-    case 'murderer': return `Mindenki a helyén van. ${name(r.p)} volt kettesben ${withName(name(VICTIM))}, tehát ${name(r.p)} a gyilkos!`;
+    case 'whatIf': {
+      const clash = r.clash.type === 'nowhere' ? `${name(r.clash.p)} sehol sem lehetne` : `${inLines(r.clash.axis, [r.clash.line])} senki sem lehetne`;
+      return `Tegyük fel, hogy ${name(r.p)} itt volt: ${r.cells.map(cellName).join(' vagy ')}. Akkor ${r.then.length ? 'előbb-utóbb az jön ki, hogy ' : ''}${clash}. Tehát ${name(r.p)} nem ott volt.`;
+    }
+    case 'try': return `Innen már találgatni kell: pusztán logikával több mező is marad, ahol ${name(r.p)} lehet, és csak az egyik vezet megoldásra.`;
   }
 };
 
@@ -240,7 +244,7 @@ export const hu: Text = {
 
   clue: (_, clue, scene, people) => clueText(clue, scene, people),
   victimClue,
-  tickClue: (name) => `${person(name)} nyomának kipipálása`,
+  tickClue: (name) => `${person(name)} biztosan ott van: a sor és az oszlop többi mezőjének kihúzása`,
 
   rulesTitle: 'Szabályok',
   rules: [
@@ -256,6 +260,7 @@ export const hu: Text = {
   blockedObjects: 'Ezeken nem lehet senki',
   keys: 'Jobb kattintással kihúzhatsz egy mezőt. A táblán a nyilakkal mozoghatsz, egy betűvel lerakhatod az adott embert, '
     + 'Shift és egy betű jegyzetet ír, az X kihúz, a Backspace töröl. '
+    + 'A táblára lerakott ember melletti pipa kihúzza a sora és az oszlopa többi mezőjét. '
     + 'Egy sor vagy oszlop számára kattintva feljegyezheted, ki van ott.',
 
   board: 'Játéktábla. Mozgás a nyilakkal, egy betű lerakja az adott embert, az X kihúzza a mezőt.',
@@ -289,8 +294,18 @@ export const hu: Text = {
   check: 'Ellenőrzés',
   hint: 'Tipp',
   hintTitle: 'Lépésről lépésre',
-  hintStep: (n, total) => `${n}. lépés, összesen ${total}`,
-  hintHow: (n) => `Levezetés (${n} lépés)`,
+  hintPlacing: (name) => `${person(name)} helye`,
+  hintCount: (who, people, step, steps) => `${who}/${people}. ember, ${step}/${steps}. lépés`,
+  hintOpen: (name) => `${person(name)} itt lehet`,
+  hintGone: 'Most esett ki',
+  hintGreen: (name) => `Tehát ${person(name)} az egyik zöld mezőben van.`,
+  hintRed: 'A piros mezők ezért kiesnek.',
+  hintTry: (name) => `Próbáld ki sorban, mi lenne, ha ${person(name)} egy piros mezőben lenne. Mindegyiknél lehetetlen helyzet jön ki.`,
+  hintPlaced: (name, cell) => `Csak egy mező maradt, tehát ${person(name)} itt volt: ${cellName(cell)}.`,
+  hintWhy: 'Honnan tudjuk?',
+  hintShow: 'Kattints valakire, hogy lásd a mezőit a táblán.',
+  hintMurderer: (murderer, victim) =>
+    `Mindenki a helyén van. ${person(murderer)} volt kettesben ${withName(person(victim))}, tehát ${person(murderer)} a gyilkos!`,
   back: 'Vissza',
   next: 'Tovább',
   close: 'Bezárás',
@@ -308,8 +323,11 @@ export const hu: Text = {
     `A gyilkos ${person(murderer)} volt, aki kettesben maradt ${withName(person(victim))} ${inRoom(room)}.`,
   solved: 'Megoldva',
   itWas: (murderer) => `${person(murderer)} volt a gyilkos!`,
-  winDetails: (victim, room, time) =>
-    `Kettesben maradt ${withName(person(victim))} ${inRoom(room)}. Megoldási idő: ${time}.`,
+  winDetails: (victim, room) =>
+    `Kettesben maradt ${withName(person(victim))} ${inRoom(room)}.`,
+  time: 'Idő',
+  samePuzzle: (target, guessing) =>
+    `Ugyanezt a rejtvényt ezzel a kóddal kapod, ha a nehézség ${target}${guessing ? ', és a találgatás is engedélyezve van' : ''}.`,
   lookAtBoard: 'Vissza a táblához',
 
   failed: 'Nem sikerült rejtvényt készíteni. Próbáld újra!',
@@ -327,7 +345,6 @@ export const hu: Text = {
   paper: {
     openObjects: 'Ezeken lehet valaki',
     blockedObjects: 'Ezeken nem lehet senki',
-    rating: (band, score) => `${band}, nehézség: ${score}`,
     murdererWas: 'A gyilkos:',
     solution: (title) => `Megoldás: ${title}`,
     answer: (murderer, room) => `A gyilkos ${person(murderer)} volt, ${inRoom(room)}.`,

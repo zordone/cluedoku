@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { type Cell, CELLS, N } from '../engine/grid';
+import { type Cell, CELLS, N, colOf, rowOf } from '../engine/grid';
 import type { Settings } from '../engine/generate';
 import { PEOPLE, type PersonId, type Puzzle, SUSPECTS } from '../engine/types';
 import type { WorkerMessage } from '../engine/worker';
@@ -10,8 +10,6 @@ export interface Game {
   marks: Marks;
   past: Marks[];
   future: Marks[];
-  /** Clue cards ticked off. */
-  ticks: boolean[];
   /** The player's own notes, free text. */
   memo: string;
   seconds: number;
@@ -24,10 +22,11 @@ const emptyMarks = (): Marks => ({
   notes: new Array(CELLS).fill(0),
   rows: new Array(N).fill(0),
   cols: new Array(N).fill(0),
+  ticks: new Array(PEOPLE).fill(false),
 });
 
 export const newGame = (puzzle: Puzzle): Game => ({
-  puzzle, marks: emptyMarks(), past: [], future: [], ticks: new Array(PEOPLE).fill(false), memo: '', seconds: 0, status: 'playing',
+  puzzle, marks: emptyMarks(), past: [], future: [], memo: '', seconds: 0, status: 'playing',
 });
 
 export type Action =
@@ -42,9 +41,17 @@ export type Action =
   | { type: 'second' }
   | { type: 'solved' } | { type: 'reveal' };
 
-const edit = (game: Game, marks: Marks): Game =>
-  ({ ...game, marks, past: [...game.past.slice(-300), game.marks], future: [] });
+const edit = (game: Game, marks: Marks): Game => ({
+  ...game,
+  // Whoever leaves their cell isn't certain any more.
+  marks: { ...marks, ticks: marks.ticks.map((on, p) => on && marks.at[p] !== null && marks.at[p] === game.marks.at[p]) },
+  past: [...game.past.slice(-300), game.marks],
+  future: [],
+});
 const replaceAt = <T,>(list: T[], i: number, value: T): T[] => list.map((x, j) => (j === i ? value : x));
+
+/** Another cell in the same row or column? */
+export const inLineWith = (a: Cell, b: Cell): boolean => a !== b && (rowOf(a) === rowOf(b) || colOf(a) === colOf(b));
 
 /** Where the notes of each kind of spot are kept. */
 export const NOTES_OF = { cell: 'notes', row: 'rows', col: 'cols' } as const;
@@ -52,7 +59,6 @@ export const NOTES_OF = { cell: 'notes', row: 'rows', col: 'cols' } as const;
 export const reduce = (game: Game | null, action: Action): Game | null => {
   if (action.type === 'load') return action.game;
   if (!game) return null;
-  if (action.type === 'tick') return { ...game, ticks: replaceAt(game.ticks, action.person, !game.ticks[action.person]) };
   if (action.type === 'memo') return { ...game, memo: action.text };
   // Their own text is theirs to delete.
   if (game.status !== 'playing') return action.type === 'reset' ? { ...newGame(game.puzzle), memo: game.memo } : game;
@@ -93,6 +99,17 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
         at: marks.at.map((c) => (c === cell ? null : c)),
         x: replaceAt(marks.x, cell, false),
         notes: replaceAt(marks.notes, cell, 0),
+      });
+    }
+    case 'tick': {
+      const { person } = action;
+      const cell = marks.at[person];
+      if (cell === null) return game;
+      const on = !marks.ticks[person];
+      return edit(game, {
+        ...marks,
+        ticks: replaceAt(marks.ticks, person, on),
+        x: on ? marks.x.map((x, c) => x || (inLineWith(cell, c) && !marks.at.includes(c))) : marks.x,
       });
     }
     case 'undo':
@@ -141,7 +158,7 @@ export const useGame = () => {
   const [game, dispatch] = useReducer(reduce, null, (): Game | null => {
     try {
       const saved = JSON.parse(localStorage.getItem(GAME_KEY) ?? 'null') as Game | null;
-      // Games saved by older versions lack the newer kinds of notes.
+      // Games saved by older versions lack some kinds of marks.
       return saved && { ...saved, memo: saved.memo ?? '', marks: { ...emptyMarks(), ...saved.marks } };
     } catch {
       return null;
