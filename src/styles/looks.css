@@ -52,6 +52,7 @@
 [data-look=stickers] button:hover:not(:disabled) { transform: translate(-1px, -1px); }
 [data-look=stickers] button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
 [data-look=stickers] .clues { gap: 13px 16px; }
+@media (max-height: 1000px) { [data-look=stickers] .clues { gap: 10px 14px; } }
 [data-look=stickers] .clue:nth-child(odd) { rotate: -.7deg; }
 [data-look=stickers] .clue:nth-child(3n) { rotate: .8deg; }
 [data-look=stickers] .clue { background: color-mix(in oklab, var(--person) 22%, var(--surface)); }

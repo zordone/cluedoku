@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent, memo, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, memo, useEffect, useMemo, useRef } from 'react';
 import { CELLS, type Cell, N, SIDES, cellAt, colOf, neighbour, rowOf } from '../engine/grid';
 import { furnitureCells, isOccupiable } from '../engine/scene';
 import type { Person, PersonId, Scene } from '../engine/types';
@@ -88,7 +88,7 @@ export const RoomNames = memo(({ scene }: { scene: Scene }) => {
       {labelCells(scene).map((c, room) => {
         const underWindow = scene.windows.some((w) => w.cell === c && w.side === 'N');
         return (
-          <text key={room} className="room-name" x={colOf(c) * 100 + 10} y={rowOf(c) * 100 + (underWindow ? 27 : 22)}>
+          <text key={room} className="room-name" x={colOf(c) * 100 + 10} y={rowOf(c) * 100 + (underWindow ? 25 : 22)}>
             {t.room(scene.rooms[room].name)}
           </text>
         );
@@ -108,6 +108,12 @@ export const LineNumbers = () => (
   </g>
 );
 export const BOARD_VIEW = '-52 -52 964 964';
+/** The board you play on has wider margins, for notes next to the row and column numbers. */
+const MARGIN = 68;
+const PLAY_SIZE = MARGIN + 912;
+
+/** Anything that can hold notes. */
+export interface Spot { kind: 'cell' | 'row' | 'col'; index: number }
 
 export interface Marks {
   /** Cell of each person, or null. */
@@ -115,6 +121,9 @@ export interface Marks {
   x: boolean[];
   /** Bitmask of people noted per cell. */
   notes: number[];
+  /** The same for whole rows and columns. */
+  rows: number[];
+  cols: number[];
 }
 
 /** A request to point out where someone is. Every new object plays the animation again. */
@@ -133,12 +142,71 @@ interface Props {
   ping: Ping | null;
   selected: PersonId | null;
   locked: boolean;
-  onCell: (c: Cell) => void;
+  onSpot: (s: Spot) => void;
   onToggleX: (c: Cell) => void;
   onKey: (e: KeyboardEvent) => void;
 }
 
-export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, selected, locked, onCell, onToggleX, onKey }: Props) => {
+/** Notes start below the strip at the top of a cell, where room names are. */
+const NOTE_TOP = 48;
+
+const noted = (people: Person[], mask: number): string[] => people.filter((_, p) => mask & (1 << p)).map((p) => p.initial);
+
+/** The number of a row or column. It moves aside for notes. */
+const LineHead = ({ kind, index, people, mask, onSpot }: {
+  kind: 'row' | 'col'; index: number; people: Person[]; mask: number; onSpot: (s: Spot) => void;
+}) => {
+  const t = useText();
+  const middle = index * 100 + 50;
+  const initials = noted(people, mask);
+  const n = initials.length;
+  const lanes = n > (kind === 'row' ? 4 : 5) ? 2 : 1;
+  const perLane = lanes === 1 ? n : 5;
+  const gap = n < 5 ? 21 : 18;
+  const position = (i: number) => {
+    const lane = Math.floor(i / 5);
+    const inLane = lane === 0 ? perLane : n - 5;
+    const along = middle + ((i % 5) - (inLane - 1) / 2) * gap;
+    if (kind === 'col') return { x: along, y: lanes === 1 ? -18 : -30 + lane * 18 };
+    return { x: lanes === 1 ? -24 : -37 + lane * 18, y: along + 6 };
+  };
+  const moved = n === 0 ? undefined : { transform: kind === 'col' ? 'translateY(-26px)' : 'translateX(-26px)' };
+  return (
+    <g className="cell line-head" aria-label={[t.line(kind, index + 1), ...initials].join(', ')} onClick={() => onSpot({ kind, index })}>
+      {kind === 'col'
+        ? <rect className="hit" x={index * 100 + 4} y={-MARGIN + 2} width="92" height={MARGIN - 11} rx="12" />
+        : <rect className="hit" x={-MARGIN + 2} y={index * 100 + 4} width={MARGIN - 11} height="92" rx="12" />}
+      <text className="line-number" style={moved} x={kind === 'col' ? middle : -30} y={kind === 'col' ? -20 : middle + 9} textAnchor="middle">{index + 1}</text>
+      {initials.map((x, i) => <text key={x} className={`note head${lanes === 2 ? ' small' : ''} pop`} {...position(i)} textAnchor="middle">{x}</text>)}
+    </g>
+  );
+};
+
+/** Small panel next to a spot to choose whose initial to note there. */
+export const NotePicker = ({ spot: { kind, index }, people, mask, onToggle, onKey }: {
+  spot: Spot; people: Person[]; mask: number; onToggle: (p: PersonId) => void; onKey: (e: KeyboardEvent) => void;
+}) => {
+  const t = useText();
+  const row = kind === 'cell' ? rowOf(index) : kind === 'row' ? index : -1;
+  const col = kind === 'cell' ? colOf(index) : kind === 'col' ? index : -1;
+  const percent = (x: number) => `${((x + MARGIN) / PLAY_SIZE) * 100}%`;
+  const above = row > 4;
+  const align = col < 3 ? 0 : col > 5 ? 100 : 50;
+  return (
+    <div className="picker" role="group" aria-label={t.whoToNote} onKeyDown={onKey} style={{
+      left: percent(col < 0 ? -MARGIN + 6 : col * 100 + align),
+      top: percent(above ? row * 100 - 4 : row < 0 ? 2 : row * 100 + 104),
+      translate: `-${align}% ${above ? '-100%' : '0'}`,
+    }}>
+      {people.map((p, i) => (
+        <button key={p.initial} aria-pressed={(mask & (1 << i)) !== 0} aria-label={t.person(p.name)} title={t.person(p.name)}
+          style={{ '--person': PERSON_COLORS[i] } as CSSProperties} onClick={() => onToggle(i)}>{p.initial}</button>
+      ))}
+    </div>
+  );
+};
+
+export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, selected, locked, onSpot, onToggleX, onKey }: Props) => {
   const t = useText();
   const blocked = useMemo(() => blockedCells(scene), [scene]);
   const placed = marks.at.filter((c) => c !== null);
@@ -170,11 +238,12 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
 
   return (
     <svg
-      className={`board${locked ? ' locked' : ''}`} viewBox={BOARD_VIEW} tabIndex={0} role="application"
+      className={`board${locked ? ' locked' : ''}`} viewBox={`-${MARGIN} -${MARGIN} ${PLAY_SIZE} ${PLAY_SIZE}`} tabIndex={0} role="application"
       aria-label={t.board}
       onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}
     >
-      <LineNumbers />
+      {marks.cols.map((mask, i) => <LineHead key={`c${i}`} kind="col" index={i} people={people} mask={mask} onSpot={onSpot} />)}
+      {marks.rows.map((mask, i) => <LineHead key={`r${i}`} kind="row" index={i} people={people} mask={mask} onSpot={onSpot} />)}
       <SceneLayer scene={scene} />
       {ALL.map((c) => {
         if (blocked.has(c)) return null;
@@ -184,13 +253,13 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
         return (
           <g
             key={c} className="cell" transform={`translate(${x} ${y})`} aria-label={describe(c)}
-            onClick={() => onCell(c)}
+            onClick={() => onSpot({ kind: 'cell', index: c })}
             onContextMenu={(e: MouseEvent) => { e.preventDefault(); onToggleX(c); }}
           >
             <rect className="hit" x="4" y="4" width="92" height="92" rx="14"
               style={selected === null ? undefined : { fill: PERSON_COLORS[selected] }} />
             {who < 0 && marks.notes[c] > 0 && people.map((p, i) => (marks.notes[c] & (1 << i)) !== 0 && (
-              <text key={i} className="note pop" x={22 + (i % 3) * 28} y={35 + Math.floor(i / 3) * 27} textAnchor="middle">{p.initial}</text>
+              <text key={i} className="note pop" x={22 + (i % 3) * 28} y={NOTE_TOP + Math.floor(i / 3) * 20.5} textAnchor="middle">{p.initial}</text>
             ))}
             {who < 0 && marks.x[c] && <path className="x-mark" d="M28 28L72 72M72 28L28 72" pathLength="1" />}
             {who < 0 && !marks.x[c] && crossed(c) && <path className="x-mark auto" d="M38 38L62 62M62 38L38 62" pathLength="1" />}

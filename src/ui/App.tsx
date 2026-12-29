@@ -7,37 +7,21 @@ import { Flag } from '../icons/Flag';
 import { ObjectIcon } from '../icons/Furniture';
 import { LOOKS, type Look, LookContext, useLook } from '../icons/look';
 import { PrintSheet } from '../print/PrintSheet';
-import { Board, type Ping, blockedCells, moveCursor } from './Board';
+import { Board, NotePicker, type Ping, type Spot, blockedCells, moveCursor } from './Board';
+import { Dialog } from './Dialog';
+import { HintDialog } from './HintDialog';
 import { UiIcon } from './UiIcon';
-import { type Action, type Game, SUSPECT_IDS, findMistakes, isSolvedBy, newGame, useGame, useGenerator, useStored } from './game';
+import { type Action, type Game, NOTES_OF, SUSPECT_IDS, findMistakes, isSolvedBy, newGame, useGame, useGenerator, useStored } from './game';
 import { bandOf, formatTime, objectsIn } from './labels';
 
-type Tool = { kind: 'person'; id: PersonId } | { kind: 'x' } | { kind: 'erase' };
+type Tool = { kind: 'person'; id: PersonId } | { kind: 'x' } | { kind: 'erase' }
+  /** Notes for one person, or ask who on every click. */
+  | { kind: 'note'; id: PersonId | null };
 interface Preferences { difficulty: number; allowGuessing: boolean; autoX: boolean; printSolution: boolean }
 
 const EVERYONE: PersonId[] = [...SUSPECT_IDS, VICTIM];
 
 const randomSeed = () => Math.random().toString(36).slice(2, 8);
-
-const Dialog = ({ open, onClose, className, label, children }: {
-  open: boolean; onClose: () => void; className?: string; label: string; children: ReactNode;
-}) => {
-  const ref = useRef<HTMLDialogElement>(null);
-  // A drag that starts inside (the slider, selecting text) and ends outside also counts as a click
-  // on the backdrop, so only close if the press started there too.
-  const pressedOutside = useRef(false);
-  useEffect(() => {
-    if (open && !ref.current?.open) ref.current?.showModal();
-    if (!open && ref.current?.open) ref.current.close();
-  }, [open]);
-  return (
-    <dialog ref={ref} className={className} aria-label={label} onClose={onClose}
-      onPointerDown={(e) => { pressedOutside.current = e.target === ref.current; }}
-      onClick={(e) => { if (e.target === ref.current && pressedOutside.current) onClose(); }}>
-      <div className="dialog-body">{children}</div>
-    </dialog>
-  );
-};
 
 const Toggle = ({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) => (
   <label className="toggle">
@@ -61,8 +45,8 @@ const ConfirmButton = ({ onConfirm, question, children }: { onConfirm: () => voi
   );
 };
 
-const Clues = ({ game, ids, selected, onSelect, onTick }: {
-  game: Game; ids: PersonId[]; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void;
+const Clues = ({ game, ids, selected, onSelect, onTick, children }: {
+  game: Game; ids: PersonId[]; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void; children?: ReactNode;
 }) => {
   const t = useText();
   const { puzzle: { people, clues, scene }, ticks, marks, status } = game;
@@ -82,7 +66,7 @@ const Clues = ({ game, ids, selected, onSelect, onTick }: {
           </button>
         </li>
       ))}
-    </ul></div>
+    </ul>{children}</div>
   );
 };
 
@@ -115,7 +99,11 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const { puzzle, marks, status } = game;
   const { scene, people, murderer, rating } = puzzle;
   const [tool, setTool] = useState<Tool>({ kind: 'person', id: 0 });
-  const [noting, setNoting] = useState(false);
+  // Who gets selected again when leaving notes.
+  const lastPerson = useRef<PersonId>(0);
+  const [picking, setPicking] = useState<Spot | null>(null);
+  const [hinting, setHinting] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<Cell | null>(null);
   const [wrong, setWrong] = useState<Set<Cell>>(new Set());
   const [message, setMessage] = useState<Message | null>(null);
@@ -128,32 +116,68 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   // Any change to the board makes the last check outdated.
   useEffect(() => { setWrong(new Set()); setMessage(null); }, [marks]);
 
-  const act = (cell: Cell, how: Tool, note = noting) => {
-    if (blocked.has(cell) || !playing) return;
-    if (how.kind === 'person') dispatch({ type: note ? 'note' : 'person', person: how.id, cell });
-    else dispatch({ type: how.kind === 'x' ? 'x' : 'erase', cell });
+  const selected = tool.kind === 'person' || tool.kind === 'note' ? tool.id : null;
+  const note = (spot: Spot, person: PersonId) => dispatch({ type: 'note', person, spot });
+
+  const act = (spot: Spot, how: Tool) => {
+    const { kind, index } = spot;
+    if (!playing || (kind === 'cell' && blocked.has(index))) return;
+    if (how.kind === 'erase') dispatch({ type: 'erase', spot });
+    else if (how.kind === 'note' && how.id !== null) note(spot, how.id);
+    else if (how.kind === 'note' || kind !== 'cell') {
+      // Numbers can only hold notes, so clicking one always asks who.
+      const again = picking?.kind === kind && picking.index === index;
+      setPicking(again || (kind === 'cell' && marks.at.includes(index)) ? null : spot);
+      return;
+    } else if (how.kind === 'person') dispatch({ type: 'person', person: how.id, cell: index });
+    else dispatch({ type: 'x', cell: index });
+    setPicking(null);
   };
+  const chooseTool = (kind: 'x' | 'erase' | 'note') => {
+    if (tool.kind === kind) setTool({ kind: 'person', id: selected ?? lastPerson.current });
+    else setTool(kind === 'note' ? { kind, id: null } : { kind });
+  };
+
+  // Clicks on the board itself are handled above.
+  useEffect(() => {
+    if (!picking) return;
+    const onPress = (e: PointerEvent) => { if (!(e.target as Element).closest('.board, .picker')) setPicking(null); };
+    document.addEventListener('pointerdown', onPress);
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, [picking]);
 
   const onKey = (e: KeyboardEvent) => {
     const next = moveCursor(cursor, e.key);
     if (next !== null) {
       e.preventDefault();
       setCursor(next);
+      setPicking(null);
       return;
     }
-    if (e.metaKey || e.ctrlKey || e.altKey || cursor === null) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape' && picking) {
+      setPicking(null);
+      stage.current?.querySelector<SVGElement>('.board')?.focus();
+      return;
+    }
     const person = people.findIndex((p) => p.initial === e.key.toUpperCase());
-    if (person >= 0) act(cursor, { kind: 'person', id: person }, noting !== e.shiftKey);
-    else if (e.key === 'x' || e.key === 'X') act(cursor, { kind: 'x' });
-    else if (e.key === 'Backspace' || e.key === 'Delete') act(cursor, { kind: 'erase' });
-    else if (e.key === 'Enter' || e.key === ' ') act(cursor, tool);
+    if (picking) {
+      if (person >= 0) note(picking, person);
+      return;
+    }
+    if (cursor === null) return;
+    const spot: Spot = { kind: 'cell', index: cursor };
+    if (person >= 0) act(spot, { kind: (tool.kind === 'note') !== e.shiftKey ? 'note' : 'person', id: person });
+    else if (e.key === 'x' || e.key === 'X') act(spot, { kind: 'x' });
+    else if (e.key === 'Backspace' || e.key === 'Delete') act(spot, { kind: 'erase' });
+    else if (e.key === 'Enter' || e.key === ' ') act(spot, tool);
     else return;
     e.preventDefault();
   };
 
   useEffect(() => {
     const onUndo = (e: globalThis.KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || (e.target as HTMLElement).matches('input[type=text]')) return;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || (e.target as HTMLElement).matches('input[type=text], textarea')) return;
       e.preventDefault();
       dispatch({ type: e.shiftKey ? 'redo' : 'undo' });
     };
@@ -186,12 +210,19 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   // Toy box puts people on both sides of the board.
   const split = look === 'toybox';
   const select = (id: PersonId) => {
-    setTool({ kind: 'person', id });
+    lastPerson.current = id;
+    // In notes, a second click goes back to asking who.
+    setTool(tool.kind === 'note' ? { kind: 'note', id: tool.id === id ? null : id } : { kind: 'person', id });
     if (marks.at[id] !== null) setPing({ person: id });
   };
-  const clueList = (ids: PersonId[]) => (
-    <Clues game={game} ids={ids} selected={tool.kind === 'person' ? tool.id : null}
-      onSelect={select} onTick={(person) => dispatch({ type: 'tick', person })} />
+  const clueList = (ids: PersonId[], below?: ReactNode) => (
+    <Clues game={game} ids={ids} selected={selected} onSelect={select} onTick={(person) => dispatch({ type: 'tick', person })}>
+      {below}
+    </Clues>
+  );
+  const memo = (
+    <textarea className="memo" rows={4} spellCheck={false} aria-label={t.memo} placeholder={t.memo}
+      value={game.memo} onChange={(e) => dispatch({ type: 'memo', text: e.target.value })} />
   );
 
   return (
@@ -199,13 +230,18 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
       <main className="play">
         {split && clueList(EVERYONE.slice(0, 5))}
         <section className="stage">
-          <div className="board-frame">
+          <div className="board-frame"><div className="board-wrap" ref={stage}>
             <Board
               scene={scene} people={people} marks={marks} autoX={prefs.autoX} wrong={wrong} cursor={cursor} ping={ping}
-              selected={tool.kind === 'person' ? tool.id : null} locked={!playing}
-              onCell={(c) => { setCursor(c); act(c, tool); }} onToggleX={(c) => act(c, { kind: 'x' })} onKey={onKey}
+              selected={selected} locked={!playing}
+              onSpot={(s) => { setCursor(s.kind === 'cell' ? s.index : null); act(s, tool); }}
+              onToggleX={(c) => act({ kind: 'cell', index: c }, { kind: 'x' })} onKey={onKey}
             />
-          </div>
+            {picking && playing && (
+              <NotePicker spot={picking} people={people} mask={marks[NOTES_OF[picking.kind]][picking.index]}
+                onToggle={(p) => note(picking, p)} onKey={onKey} />
+            )}
+          </div></div>
         </section>
         <section className="side">
           <div className="case">
@@ -219,9 +255,9 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
           </div>
           <div className="tools">
             <div className="group" role="group" aria-label={t.tools}>
-              <button aria-pressed={tool.kind === 'x'} onClick={() => setTool({ kind: 'x' })}><UiIcon name="x" />{t.crossOut}</button>
-              <button aria-pressed={tool.kind === 'erase'} onClick={() => setTool({ kind: 'erase' })}><UiIcon name="eraser" />{t.erase}</button>
-              <button aria-pressed={noting} onClick={() => setNoting(!noting)}><UiIcon name="pencil" />{t.notes}</button>
+              <button aria-pressed={tool.kind === 'x'} onClick={() => chooseTool('x')}><UiIcon name="x" />{t.crossOut}</button>
+              <button aria-pressed={tool.kind === 'erase'} onClick={() => chooseTool('erase')}><UiIcon name="eraser" />{t.erase}</button>
+              <button aria-pressed={tool.kind === 'note'} onClick={() => chooseTool('note')}><UiIcon name="pencil" />{t.notes}</button>
             </div>
             <div className="group" role="group" aria-label={t.history}>
               <button disabled={!game.past.length || !playing} onClick={() => dispatch({ type: 'undo' })} aria-label={t.undo}><UiIcon name="undo" /></button>
@@ -230,6 +266,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
             </div>
             <div className="group" role="group" aria-label={t.help}>
               <button disabled={!playing} onClick={check}><UiIcon name="check" />{t.check}</button>
+              <button onClick={() => setHinting(true)}><UiIcon name="bulb" />{t.hint}</button>
               {playing && <ConfirmButton question={t.revealQuestion} onConfirm={() => dispatch({ type: 'reveal' })}><UiIcon name="eye" />{t.reveal}</ConfirmButton>}
             </div>
             <Toggle checked={prefs.autoX} onChange={(autoX) => setPrefs({ ...prefs, autoX })}>{t.autoX}</Toggle>
@@ -254,7 +291,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
               </div>
             )}
           </div>
-          {clueList(split ? EVERYONE.slice(5) : EVERYONE)}
+          {clueList(split ? EVERYONE.slice(5) : EVERYONE, memo)}
         </section>
         <section className="help">
           <div>
@@ -266,6 +303,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
           <p className="keys">{t.keys}</p>
         </section>
       </main>
+      {hinting && <HintDialog puzzle={puzzle} at={marks.at} onClose={() => setHinting(false)} />}
       <Dialog open={celebrate} onClose={() => setCelebrate(false)} className="win" label={t.solved}>
         <Confetti />
         <Avatar person={people[murderer]} id={murderer} size={128} />

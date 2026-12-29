@@ -33,7 +33,13 @@ interface Theme { name: string; titles: string[]; rooms: RoomType[] }
 export const THEMES: Theme[] = [
   {
     name: 'Country manor',
-    titles: ['Murder at the Manor', 'The Last Weekend', 'A Death in the Family', 'The Cold Inheritance'],
+    titles: [
+      'Murder at the Manor', 'The Last Weekend', 'A Death in the Family', 'The Cold Inheritance',
+      'Blood on the Carpet', "The Butler Didn't Do It", 'Dinner Is Served Cold', 'An Invitation to Die For',
+      'Last Will and Testament', 'One Nightcap Too Many', 'The Missing Heir', 'Tea with a Killer',
+      'A Toast to the Departed', 'The Thirteenth Guest', 'Skeletons in the Closet', 'Old Money, Fresh Blood',
+      'The Candles Went Out', 'Rest in Pieces', 'Long Live the Heir', 'Whispers in the Walls',
+    ],
     rooms: [
       { name: 'Library', objects: ['bookshelf', 'chair', 'bookshelf', 'rug', 'lamp', 'table'] },
       { name: 'Kitchen', objects: ['stove', 'sink', 'table', 'chair', 'chair'] },
@@ -48,7 +54,13 @@ export const THEMES: Theme[] = [
   },
   {
     name: 'Office',
-    titles: ['Terminated', 'The Final Meeting', 'Out of Office', 'Death by Deadline'],
+    titles: [
+      'Terminated', 'The Final Meeting', 'Out of Office', 'Death by Deadline',
+      'Hostile Takeover', 'Severance Package', 'The Corner Office', 'Killer Presentation', 'Permanently Offline',
+      'Cut from the Budget', 'The Last Coffee Break', 'Overtime', 'Murder, Nine to Five', 'A Fatal Reply All',
+      'Paper Cuts', 'Worked to Death', 'The Final Performance Review', "Two Weeks' Notice", 'Per My Last Email',
+      'Team Building Gone Wrong',
+    ],
     rooms: [
       { name: 'Reception', objects: ['table', 'chair', 'sofa', 'plant', 'clock'] },
       { name: 'Boardroom', objects: ['table', 'chair', 'chair', 'tv', 'clock', 'plant'] },
@@ -63,7 +75,13 @@ export const THEMES: Theme[] = [
   },
   {
     name: 'Seaside hotel',
-    titles: ['Checked Out', 'Do Not Disturb', 'Death off Season', 'The Late Guest'],
+    titles: [
+      'Checked Out', 'Do Not Disturb', 'Death off Season', 'The Late Guest',
+      'Room Service for One', 'No Vacancy', 'Low Tide', 'A One-Way Reservation', 'The Minibar Mystery', 'Wake-Up Call',
+      'One-Star Review', 'Room with a Dead View', 'The Long Weekend', 'Buried Treasure, Buried Guest',
+      'Sun, Sand and Cyanide', 'The Unpaid Bill', 'Full Board, Cold Body', 'Storm over the Bay',
+      'The Lifeguard Was Late', 'Postcard from a Killer',
+    ],
     rooms: [
       { name: 'Lobby', objects: ['sofa', 'plant', 'clock', 'rug', 'statue', 'table'] },
       { name: 'Bar', objects: ['barrel', 'chair', 'table', 'chair', 'piano'] },

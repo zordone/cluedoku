@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { type Cell, CELLS } from '../engine/grid';
+import { type Cell, CELLS, N } from '../engine/grid';
 import type { Settings } from '../engine/generate';
 import { PEOPLE, type PersonId, type Puzzle, SUSPECTS } from '../engine/types';
 import type { WorkerMessage } from '../engine/worker';
-import type { Marks } from './Board';
+import type { Marks, Spot } from './Board';
 
 export interface Game {
   puzzle: Puzzle;
@@ -12,6 +12,8 @@ export interface Game {
   future: Marks[];
   /** Clue cards ticked off. */
   ticks: boolean[];
+  /** The player's own notes, free text. */
+  memo: string;
   seconds: number;
   status: 'playing' | 'solved' | 'revealed';
 }
@@ -20,20 +22,23 @@ const emptyMarks = (): Marks => ({
   at: new Array(PEOPLE).fill(null),
   x: new Array(CELLS).fill(false),
   notes: new Array(CELLS).fill(0),
+  rows: new Array(N).fill(0),
+  cols: new Array(N).fill(0),
 });
 
 export const newGame = (puzzle: Puzzle): Game => ({
-  puzzle, marks: emptyMarks(), past: [], future: [], ticks: new Array(PEOPLE).fill(false), seconds: 0, status: 'playing',
+  puzzle, marks: emptyMarks(), past: [], future: [], ticks: new Array(PEOPLE).fill(false), memo: '', seconds: 0, status: 'playing',
 });
 
 export type Action =
   | { type: 'load'; game: Game }
   | { type: 'person'; person: PersonId; cell: Cell }
-  | { type: 'note'; person: PersonId; cell: Cell }
+  | { type: 'note'; person: PersonId; spot: Spot }
   | { type: 'x'; cell: Cell }
-  | { type: 'erase'; cell: Cell }
+  | { type: 'erase'; spot: Spot }
   | { type: 'undo' } | { type: 'redo' } | { type: 'reset' }
   | { type: 'tick'; person: PersonId }
+  | { type: 'memo'; text: string }
   | { type: 'second' }
   | { type: 'solved' } | { type: 'reveal' };
 
@@ -41,11 +46,16 @@ const edit = (game: Game, marks: Marks): Game =>
   ({ ...game, marks, past: [...game.past.slice(-300), game.marks], future: [] });
 const replaceAt = <T,>(list: T[], i: number, value: T): T[] => list.map((x, j) => (j === i ? value : x));
 
+/** Where the notes of each kind of spot are kept. */
+export const NOTES_OF = { cell: 'notes', row: 'rows', col: 'cols' } as const;
+
 export const reduce = (game: Game | null, action: Action): Game | null => {
   if (action.type === 'load') return action.game;
   if (!game) return null;
   if (action.type === 'tick') return { ...game, ticks: replaceAt(game.ticks, action.person, !game.ticks[action.person]) };
-  if (game.status !== 'playing') return action.type === 'reset' ? newGame(game.puzzle) : game;
+  if (action.type === 'memo') return { ...game, memo: action.text };
+  // Their own text is theirs to delete.
+  if (game.status !== 'playing') return action.type === 'reset' ? { ...newGame(game.puzzle), memo: game.memo } : game;
   const { marks, past, future } = game;
   switch (action.type) {
     case 'person': {
@@ -58,20 +68,28 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
         x: lift ? marks.x : replaceAt(marks.x, cell, false),
       });
     }
-    case 'note':
-      if (marks.at.includes(action.cell)) return game;
+    case 'note': {
+      const { person, spot: { kind, index } } = action;
+      if (kind === 'cell' && marks.at.includes(index)) return game;
+      const list = NOTES_OF[kind];
       return edit(game, {
         ...marks,
-        x: replaceAt(marks.x, action.cell, false),
-        notes: replaceAt(marks.notes, action.cell, marks.notes[action.cell] ^ (1 << action.person)),
+        x: kind === 'cell' ? replaceAt(marks.x, index, false) : marks.x,
+        [list]: replaceAt(marks[list], index, marks[list][index] ^ (1 << person)),
       });
+    }
     case 'x':
       if (marks.at.includes(action.cell)) return game;
       return edit(game, { ...marks, x: replaceAt(marks.x, action.cell, !marks.x[action.cell]) });
     case 'erase': {
-      const { cell } = action;
+      const { kind, index: cell } = action.spot;
+      if (kind !== 'cell') {
+        const list = NOTES_OF[kind];
+        return marks[list][cell] ? edit(game, { ...marks, [list]: replaceAt(marks[list], cell, 0) }) : game;
+      }
       if (!marks.at.includes(cell) && !marks.x[cell] && !marks.notes[cell]) return game;
       return edit(game, {
+        ...marks,
         at: marks.at.map((c) => (c === cell ? null : c)),
         x: replaceAt(marks.x, cell, false),
         notes: replaceAt(marks.notes, cell, 0),
@@ -122,7 +140,9 @@ const GAME_KEY = 'murdoku.game.v1';
 export const useGame = () => {
   const [game, dispatch] = useReducer(reduce, null, (): Game | null => {
     try {
-      return JSON.parse(localStorage.getItem(GAME_KEY) ?? 'null') as Game | null;
+      const saved = JSON.parse(localStorage.getItem(GAME_KEY) ?? 'null') as Game | null;
+      // Games saved by older versions lack the newer kinds of notes.
+      return saved && { ...saved, memo: saved.memo ?? '', marks: { ...emptyMarks(), ...saved.marks } };
     } catch {
       return null;
     }

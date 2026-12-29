@@ -1,4 +1,5 @@
-import type { Direction, Landmark, ObjectKind, Person, Scene, Statement } from '../engine/types';
+import type { Axis, Reason } from '../engine/hints';
+import { type Direction, type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement, VICTIM } from '../engine/types';
 import type { Text } from './en';
 import { inReadingOrder } from './order';
 
@@ -58,6 +59,54 @@ export const TITLES: Record<string, string> = {
   'Do Not Disturb': 'Ne zavarjanak!',
   'Death off Season': 'Halál holtszezonban',
   'The Late Guest': 'A néhai vendég',
+  'Blood on the Carpet': 'Vér a szőnyegen',
+  "The Butler Didn't Do It": 'Nem a komornyik volt',
+  'Dinner Is Served Cold': 'Hidegen tálalva',
+  'An Invitation to Die For': 'Halálosan jó meghívás',
+  'Last Will and Testament': 'Végakarat',
+  'One Nightcap Too Many': 'Az utolsó pohár',
+  'The Missing Heir': 'Az eltűnt örökös',
+  'Tea with a Killer': 'Tea a gyilkossal',
+  'A Toast to the Departed': 'Pohárköszöntő az elhunytra',
+  'The Thirteenth Guest': 'A tizenharmadik vendég',
+  'Skeletons in the Closet': 'Csontvázak a szekrényben',
+  'Old Money, Fresh Blood': 'Régi pénz, friss vér',
+  'The Candles Went Out': 'Kialudtak a gyertyák',
+  'Rest in Pieces': 'Nyugodjék darabokban',
+  'Long Live the Heir': 'Éljen az örökös!',
+  'Whispers in the Walls': 'Suttogó falak',
+  'Hostile Takeover': 'Ellenséges felvásárlás',
+  'Severance Package': 'Végkielégítés',
+  'The Corner Office': 'A sarokiroda',
+  'Killer Presentation': 'Gyilkos prezentáció',
+  'Permanently Offline': 'Végleg offline',
+  'Cut from the Budget': 'Kihúzva a költségvetésből',
+  'The Last Coffee Break': 'Az utolsó kávészünet',
+  Overtime: 'Túlóra',
+  'Murder, Nine to Five': 'Gyilkosság munkaidőben',
+  'A Fatal Reply All': 'Végzetes körlevél',
+  'Paper Cuts': 'Papírvágta sebek',
+  'Worked to Death': 'Halálra dolgozva',
+  'The Final Performance Review': 'Az utolsó értékelés',
+  "Two Weeks' Notice": 'Két hét felmondás',
+  'Per My Last Email': 'Utolsó levelem értelmében',
+  'Team Building Gone Wrong': 'Balul sült csapatépítő',
+  'Room Service for One': 'Szobaszerviz egy főre',
+  'No Vacancy': 'Megtelt',
+  'Low Tide': 'Apály',
+  'A One-Way Reservation': 'Foglalás visszaút nélkül',
+  'The Minibar Mystery': 'A minibár rejtélye',
+  'Wake-Up Call': 'Ébresztő!',
+  'One-Star Review': 'Egycsillagos értékelés',
+  'Room with a Dead View': 'Kilátás a halálra',
+  'The Long Weekend': 'Hosszú hétvége',
+  'Buried Treasure, Buried Guest': 'Elásott kincs, elásott vendég',
+  'Sun, Sand and Cyanide': 'Napfény, homok, cián',
+  'The Unpaid Bill': 'A kifizetetlen számla',
+  'Full Board, Cold Body': 'Teljes ellátás, kihűlt test',
+  'Storm over the Bay': 'Vihar az öböl felett',
+  'The Lifeguard Was Late': 'Elkésett a vízimentő',
+  'Postcard from a Killer': 'Képeslap a gyilkostól',
 };
 
 export const THEME_NAMES: Record<string, string> = {
@@ -138,6 +187,49 @@ const clause = (s: Statement, scene: Scene, people: readonly Person[]): string =
   }
 };
 
+const clueText = (clue: readonly Statement[], scene: Scene, people: readonly Person[]): string =>
+  `${capital(inReadingOrder(clue).map((s) => clause(s, scene, people)).join(', és '))}.`;
+const victimClue = 'Az áldozat. Kettesben volt egy helyiségben a gyilkossal.';
+
+const list = (items: string[]): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} és ${items[items.length - 1]}`;
+/** "a 3. és az 5. sorban" */
+const inLines = (axis: Axis, lines: number[]): string =>
+  `${list(lines.map((l) => nth(l + 1)))} ${axis === 'row' ? 'sorban' : 'oszlopban'}`;
+const cellName = (c: number): string => `${Math.floor(c / 9) + 1}. sor, ${(c % 9) + 1}. oszlop`;
+
+const hint = (r: Reason, { scene, people, clues }: Puzzle): string => {
+  const name = (p: PersonId) => person(people[p].name);
+  const names = (who: PersonId[]) => list(who.map(name));
+  const quote = (p: PersonId) => `${name(p)}: „${p === VICTIM ? victimClue : clueText(clues[p], scene, people)}”`;
+  const room = (i: number) => inRoom(scene.rooms[i].name);
+  switch (r.type) {
+    case 'clue': return `${quote(r.p)} Ennek csak a megjelölt mezők felelnek meg.`;
+    case 'onlyOne': return `${quote(r.p)} A kihúzott mezőkben tehát senki más nem lehet.`;
+    case 'pair': return `${quote(r.p)} Ha ${name(r.x)} egy kihúzott mezőben lenne, ${name(r.other)} sehol sem lehetne úgy, hogy ez igaz legyen.`;
+    case 'line': return `${name(r.p)} biztosan ${inLines(r.axis, [r.line])} van, tehát ott senki más nem lehet.`;
+    case 'onlyInLine': return `${capital(inLines(r.axis, [r.line]))} is van valaki, és ott már csak ${name(r.p)} lehet.`;
+    case 'roomFull': return r.count === 1 ? `${name(r.p)} egyedül volt ${room(r.room)}, tehát ott senki más nem lehet.`
+      : `${quote(r.p)} Ez ${room(r.room)} volt, és már mindenki megvan, aki ott volt. Oda más nem kerülhet.`;
+    case 'roomNeeds': return `${quote(r.p)} Ez ${room(r.room)} volt. Ott rajta kívül már csak ${names(r.who)} lehet, tehát ${r.who.length > 1 ? 'mind ott voltak' : 'ott is volt'}.`;
+    case 'notInRoom': return `${quote(r.p)} Ez nem ${room(r.room)} volt: ${r.because === 'many' ? 'ott már biztosan túl sokan vannak' : 'ott nem lehetnek elegen'}.`;
+    case 'noPartner': return `${quote(r.p)} Ilyen valaki nem lehet ${list(r.rooms.map(room))}, tehát ${name(r.p)} nem ott volt.`;
+    case 'partner': return `${quote(r.p)} Ez a valaki csak ${name(r.who)} lehet, tehát ${name(r.who)} egy megjelölt mezőben van.`;
+    case 'groupFills': return `${names(r.who)} biztosan ${inLines(r.axis, r.lines)} van. Ezzel ott minden hely betelt, senki más nem lehet ott.`;
+    case 'groupOnly': return `${capital(inLines(r.axis, r.lines))} már csak ${names(r.who)} lehet. Mindannyian kellenek oda, tehát máshol nem lehetnek.`;
+    case 'crossing': return `${capital(inLines(r.axis, r.lines))} már csak ${inLines(r.axis === 'row' ? 'col' : 'row', r.crossing)} maradt mező. `
+      + 'Akik ott vannak, elfoglalják ezeket a helyeket, tehát a kihúzott mezők kiesnek.';
+    case 'whatIf': {
+      const where = r.cells.length > 1 ? 'az egyik kihúzott mezőben volt' : `itt volt: ${cellName(r.cells[0])}`;
+      const clash = r.clash.type === 'nowhere' ? `${name(r.clash.p)} sehol sem lehetne` : `${inLines(r.clash.axis, [r.clash.line])} senki sem lehetne`;
+      return `Tegyük fel, hogy ${name(r.p)} ${where}. Akkor ${r.then.length ? 'előbb-utóbb az jön ki, hogy ' : ''}${clash}. Tehát ${name(r.p)} nem ott volt.`;
+    }
+    case 'place': return `Már csak egy mező maradt, ahol ${name(r.p)} lehet: ${cellName(r.cell)}.`;
+    case 'try': return `Innen már találgatni kell. A mezők közül, ahol ${name(r.p)} lehet, csak ez vezet megoldásra: ${cellName(r.cell)}.`;
+    case 'murderer': return `Mindenki a helyén van. ${name(r.p)} volt kettesben ${withName(name(VICTIM))}, tehát ${name(r.p)} a gyilkos!`;
+  }
+};
+
 export const hu: Text = {
   person,
   room: (name) => ROOMS[name]?.[0] ?? name,
@@ -146,8 +238,8 @@ export const hu: Text = {
   landmarks,
   bands: ['Kezdő', 'Könnyű', 'Közepes', 'Nehéz', 'Mesteri'],
 
-  clue: (_, clue, scene, people) => `${capital(inReadingOrder(clue).map((s) => clause(s, scene, people)).join(', és '))}.`,
-  victimClue: 'Az áldozat. Kettesben volt egy helyiségben a gyilkossal.',
+  clue: (_, clue, scene, people) => clueText(clue, scene, people),
+  victimClue,
   tickClue: (name) => `${person(name)} nyomának kipipálása`,
 
   rulesTitle: 'Szabályok',
@@ -163,10 +255,12 @@ export const hu: Text = {
   openObjects: 'Ezeken lehet valaki',
   blockedObjects: 'Ezeken nem lehet senki',
   keys: 'Jobb kattintással kihúzhatsz egy mezőt. A táblán a nyilakkal mozoghatsz, egy betűvel lerakhatod az adott embert, '
-    + 'Shift és egy betű jegyzetet ír, az X kihúz, a Backspace töröl.',
+    + 'Shift és egy betű jegyzetet ír, az X kihúz, a Backspace töröl. '
+    + 'Egy sor vagy oszlop számára kattintva feljegyezheted, ki van ott.',
 
   board: 'Játéktábla. Mozgás a nyilakkal, egy betű lerakja az adott embert, az X kihúzza a mezőt.',
   cell: (row, col) => `${row}. sor, ${col}. oszlop`,
+  line: (axis, n) => `${n}. ${axis === 'row' ? 'sor' : 'oszlop'}`,
   crossedOut: 'kihúzva',
 
   designConcept: 'Megjelenés',
@@ -184,6 +278,8 @@ export const hu: Text = {
   crossOut: 'Kihúzás',
   erase: 'Törlés',
   notes: 'Jegyzet',
+  whoToNote: 'Ki lehet itt?',
+  memo: 'Saját jegyzetek',
   history: 'Előzmények',
   undo: 'Visszavonás',
   redo: 'Mégis',
@@ -191,6 +287,14 @@ export const hu: Text = {
   resetQuestion: 'Mindent törölsz?',
   help: 'Segítség',
   check: 'Ellenőrzés',
+  hint: 'Tipp',
+  hintTitle: 'Lépésről lépésre',
+  hintStep: (n, total) => `${n}. lépés, összesen ${total}`,
+  hintHow: (n) => `Levezetés (${n} lépés)`,
+  back: 'Vissza',
+  next: 'Tovább',
+  close: 'Bezárás',
+  hintText: hint,
   reveal: 'Megoldás',
   revealQuestion: 'Feladod?',
   autoX: 'Sorok és oszlopok automatikus kihúzása',

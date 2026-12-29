@@ -58,7 +58,8 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .walls { stroke: var(--wall); stroke-width: var(--wall-width); stroke-linecap: round; stroke-linejoin: round; fill: none; transition: stroke .35s; }
 .room-name { font: 750 17px var(--font); fill: var(--room-ink); paint-order: stroke; stroke: var(--room-halo); stroke-width: 5; stroke-linejoin: round; }
 .room-names { pointer-events: none; }
-.line-numbers text { font: 700 24px var(--font); fill: var(--soft-ink); }
+.line-numbers text, .line-number { font: 700 24px var(--font); fill: var(--soft-ink); }
+.line-number { transition: transform .2s ease-out; }
 .window-pane { fill: var(--window); stroke: var(--wall); stroke-width: 4; }
 .window-bar { stroke: var(--wall); stroke-width: 4; }
 
@@ -78,7 +79,9 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .hit { fill: var(--accent); opacity: 0; transition: opacity .15s; }
 .board:not(.locked) .cell:hover .hit { opacity: .4; }
 .locked .cell { cursor: default; }
-.note { font: 800 25px var(--font); fill: var(--mark); paint-order: stroke; stroke: var(--room-halo); stroke-width: 5; }
+.note { font: 800 21px var(--font); fill: var(--mark); paint-order: stroke; stroke: var(--room-halo); stroke-width: 5; }
+.note.head { font-size: 20px; stroke: none; }
+.note.small { font-size: 17px; }
 .x-mark { fill: none; stroke: var(--mark); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1; animation: draw .25s ease-out; }
 .x-mark.auto { stroke-width: 6; opacity: .38; }
 .pop { transform-box: fill-box; transform-origin: 50% 80%; animation: pop .32s cubic-bezier(.3, 1.7, .5, 1); }
@@ -87,6 +90,11 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .ping { fill: none; stroke: var(--ping, var(--accent)); stroke-width: 11; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .cursor { fill: none; stroke: var(--focus); stroke-width: 6; pointer-events: none; transition: transform .14s ease-out; opacity: 0; }
 .board:focus .cursor { opacity: 1; }
+
+.board-wrap { position: relative; }
+.picker { position: absolute; z-index: 2; display: grid; grid-template-columns: repeat(3, 42px); gap: 6px; padding: 8px; background: var(--surface); border: var(--border); border-radius: var(--radius); box-shadow: var(--shadow); animation: pop-in .2s ease-out; }
+.picker button { min-height: 42px; padding: 0; font-weight: 800; font-size: 18px; box-shadow: none; border: 2px solid var(--person); background: transparent; }
+.picker button[aria-pressed=true] { background: var(--person); color: #40354f; }
 
 .tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .tools button { min-height: 40px; padding: 6px 13px; }
@@ -106,10 +114,14 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .accuse button { flex-direction: column; gap: 2px; padding: 8px 4px; font-size: 14px; }
 
 /* Cards grow with the space there is: text, pictures and row height. */
-.people { container-type: inline-size; flex: 1; display: grid; }
-.clues { display: grid; gap: 10px; align-content: stretch; font-size: clamp(15px, 4.6cqi, 19px); --avatar: clamp(44px, 16cqi, 72px); }
+.people { container-type: inline-size; flex: 1; display: grid; grid-template-rows: 1fr auto; gap: 10px; }
+.clues, .memo { font-size: clamp(15px, 4.6cqi, 19px); }
+.memo { display: block; width: 100%; padding: 8px 12px; font-family: inherit; font-weight: 500; line-height: 1.35; color: inherit; background: var(--surface); border: var(--input-border); border-radius: var(--radius); resize: vertical; }
+.memo::placeholder { color: var(--soft-ink); opacity: .8; }
+.clues { display: grid; gap: 10px; align-content: stretch; --avatar: clamp(44px, 16cqi, 72px); }
 @container (min-width: 540px) {
-  .clues { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: clamp(15px, 2.1cqi, 21px); --avatar: clamp(46px, 8cqi, 88px); }
+  .clues, .memo { font-size: clamp(15px, min(2.1cqi, 1.85dvh), 21px); }
+  .clues { grid-template-columns: repeat(2, minmax(0, 1fr)); --avatar: clamp(46px, min(8cqi, 6.5dvh), 88px); }
   .clue:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 .clue { position: relative; background: var(--surface); border: var(--border); border-radius: calc(var(--radius) * 1.2); box-shadow: var(--shadow-small); transition: background-color .25s, transform .2s, box-shadow .2s, opacity .25s; animation: rise .45s ease-out backwards; animation-delay: calc(var(--i) * 45ms); }
@@ -155,6 +167,18 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 30px; height:
 input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); cursor: grab; }
 input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor: grabbing; }
 
+.hint-dialog { width: min(1180px, calc(100vw - 32px)); }
+.hint-layout { display: grid; grid-template-columns: min(56vw, 100dvh - 100px, 660px) minmax(0, 1fr); gap: 24px; }
+.hint-board { display: block; width: 100%; height: auto; }
+.hint-side { display: flex; flex-direction: column; gap: 10px; }
+.hint-count { color: var(--soft-ink); font-variant-numeric: tabular-nums; }
+/* The text scrolls if it has to, so that the buttons stay where they are. */
+.hint-text { flex: 1 1 0; min-height: 200px; overflow-y: auto; font-size: 18px; animation: fade .25s; }
+.hint-text details { margin-top: 12px; font-size: 16px; }
+.hint-text summary { cursor: pointer; font-weight: 650; }
+.hint-text ol { margin-top: 8px; padding-left: 26px; display: grid; gap: 6px; }
+.hint-cell { fill: var(--accent); opacity: .6; stroke: var(--wall); stroke-width: 4; }
+.hint-out { fill: none; stroke: var(--bad); stroke-width: 10; stroke-linecap: round; stroke-dasharray: 1; animation: draw .25s ease-out; }
 .win .dialog-body { justify-items: center; text-align: center; padding: 32px 24px; position: relative; }
 .win .dialog-body > svg { animation: bounce 1.4s ease-in-out infinite; }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -184,10 +208,26 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor:
   .case h2 { font-size: 21px; }
   .tools { gap: 6px 12px; }
   .tools button { min-height: 34px; padding: 3px 11px; font-size: 15px; gap: 6px; }
-  .people .clues { gap: 8px; font-size: 14.5px; --avatar: 42px; }
+  .people { gap: 8px; }
+  .people :is(.clues, .memo) { font-size: 14.5px; }
+  .people .clues { gap: 8px; --avatar: 42px; }
+  .memo { padding: 5px 10px; line-height: 1.28; }
   .clue-main { padding: 4px 42px 4px 8px; gap: 9px; line-height: 1.28; min-height: 0; }
   .tick { right: 8px; width: 26px; height: 26px; min-height: 26px; margin-top: -13px; }
   .accuse { padding: 10px; }
+}
+
+@media (min-width: 1081px) and (max-height: 740px) {
+  .side { gap: 6px; }
+  .tools { gap: 5px 10px; }
+  .tools button { min-height: 30px; padding: 2px 8px; font-size: 14px; gap: 4px; }
+  .toggle { min-height: 26px; font-size: 14px; }
+  .people { gap: 6px; }
+  .people :is(.clues, .memo) { font-size: 13.5px; }
+  .people .clues { gap: 5px 8px; --avatar: 34px; }
+  .clue-main { padding: 2px 36px 2px 6px; gap: 7px; line-height: 1.2; }
+  .tick { right: 6px; }
+  .memo { padding: 3px 8px; line-height: 1.2; }
 }
 
 @media (max-width: 1080px) {
@@ -203,6 +243,8 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor:
   .app { padding: 14px 12px 32px; }
   .help { grid-template-columns: minmax(0, 1fr); }
   .top-actions { margin-left: 0; }
+  .hint-layout { grid-template-columns: minmax(0, 1fr); }
+  .hint-text { flex: none; height: 220px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

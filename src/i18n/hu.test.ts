@@ -20,6 +20,7 @@ describe('everything the generator can produce is translated', () => {
     for (const theme of THEMES) {
       expect(THEME_NAMES[theme.name], theme.name).toBeDefined();
       for (const title of theme.titles) expect(TITLES[title], title).toBeDefined();
+      expect(new Set(theme.titles).size).toBe(20);
       for (const room of theme.rooms) expect(ROOMS[room.name], room.name).toBeDefined();
     }
   });
