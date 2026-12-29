@@ -1,0 +1,180 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { type Cell, CELLS } from '../engine/grid';
+import type { Settings } from '../engine/generate';
+import { PEOPLE, type PersonId, type Puzzle, SUSPECTS } from '../engine/types';
+import type { WorkerMessage } from '../engine/worker';
+import type { Marks } from './Board';
+
+export interface Game {
+  puzzle: Puzzle;
+  marks: Marks;
+  past: Marks[];
+  future: Marks[];
+  /** Clue cards ticked off. */
+  ticks: boolean[];
+  seconds: number;
+  status: 'playing' | 'solved' | 'revealed';
+}
+
+const emptyMarks = (): Marks => ({
+  at: new Array(PEOPLE).fill(null),
+  x: new Array(CELLS).fill(false),
+  notes: new Array(CELLS).fill(0),
+});
+
+export const newGame = (puzzle: Puzzle): Game => ({
+  puzzle, marks: emptyMarks(), past: [], future: [], ticks: new Array(PEOPLE).fill(false), seconds: 0, status: 'playing',
+});
+
+export type Action =
+  | { type: 'load'; game: Game }
+  | { type: 'person'; person: PersonId; cell: Cell }
+  | { type: 'note'; person: PersonId; cell: Cell }
+  | { type: 'x'; cell: Cell }
+  | { type: 'erase'; cell: Cell }
+  | { type: 'undo' } | { type: 'redo' } | { type: 'reset' }
+  | { type: 'tick'; person: PersonId }
+  | { type: 'second' }
+  | { type: 'solved' } | { type: 'reveal' };
+
+const edit = (game: Game, marks: Marks): Game =>
+  ({ ...game, marks, past: [...game.past.slice(-300), game.marks], future: [] });
+const replaceAt = <T,>(list: T[], i: number, value: T): T[] => list.map((x, j) => (j === i ? value : x));
+
+export const reduce = (game: Game | null, action: Action): Game | null => {
+  if (action.type === 'load') return action.game;
+  if (!game) return null;
+  if (action.type === 'tick') return { ...game, ticks: replaceAt(game.ticks, action.person, !game.ticks[action.person]) };
+  if (game.status !== 'playing') return action.type === 'reset' ? newGame(game.puzzle) : game;
+  const { marks, past, future } = game;
+  switch (action.type) {
+    case 'person': {
+      const { person, cell } = action;
+      const lift = marks.at[person] === cell;
+      return edit(game, {
+        ...marks,
+        // Whoever stood there makes room.
+        at: marks.at.map((c, p) => (p === person ? (lift ? null : cell) : c === cell ? null : c)),
+        x: lift ? marks.x : replaceAt(marks.x, cell, false),
+      });
+    }
+    case 'note':
+      if (marks.at.includes(action.cell)) return game;
+      return edit(game, {
+        ...marks,
+        x: replaceAt(marks.x, action.cell, false),
+        notes: replaceAt(marks.notes, action.cell, marks.notes[action.cell] ^ (1 << action.person)),
+      });
+    case 'x':
+      if (marks.at.includes(action.cell)) return game;
+      return edit(game, { ...marks, x: replaceAt(marks.x, action.cell, !marks.x[action.cell]) });
+    case 'erase': {
+      const { cell } = action;
+      if (!marks.at.includes(cell) && !marks.x[cell] && !marks.notes[cell]) return game;
+      return edit(game, {
+        at: marks.at.map((c) => (c === cell ? null : c)),
+        x: replaceAt(marks.x, cell, false),
+        notes: replaceAt(marks.notes, cell, 0),
+      });
+    }
+    case 'undo':
+      return past.length ? { ...game, marks: past[past.length - 1], past: past.slice(0, -1), future: [marks, ...future] } : game;
+    case 'redo':
+      return future.length ? { ...game, marks: future[0], past: [...past, marks], future: future.slice(1) } : game;
+    case 'reset':
+      return edit(game, emptyMarks());
+    case 'second': return { ...game, seconds: game.seconds + 1 };
+    case 'solved': return { ...game, status: 'solved' };
+    case 'reveal': return { ...game, status: 'revealed', marks: { ...emptyMarks(), at: [...game.puzzle.solution] } };
+  }
+};
+
+/** Cells where a person or an X contradicts the solution. */
+export const findMistakes = ({ puzzle, marks }: Game): Set<Cell> => new Set([
+  ...marks.at.flatMap((c, p) => (c !== null && c !== puzzle.solution[p] ? [c] : [])),
+  ...puzzle.solution.filter((c) => marks.x[c] && !marks.at.includes(c)),
+]);
+
+/** Does the board follow every clue, and is the accused the murderer? */
+export const isSolvedBy = ({ puzzle, marks }: Game, accused: PersonId): boolean =>
+  accused === puzzle.murderer && puzzle.solution.every((c, p) => marks.at[p] === c);
+
+export const SUSPECT_IDS = Array.from({ length: SUSPECTS }, (_, p) => p);
+
+// ---------------------------------------------------------------------------
+
+export const useStored = <T,>(key: string, initial: T | (() => T)) => {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) return JSON.parse(raw) as T;
+    } catch { /* unreadable: start fresh */ }
+    return initial instanceof Function ? initial() : initial;
+  });
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or off */ }
+  }, [key, value]);
+  return [value, setValue] as const;
+};
+
+const GAME_KEY = 'murdoku.game.v1';
+
+export const useGame = () => {
+  const [game, dispatch] = useReducer(reduce, null, (): Game | null => {
+    try {
+      return JSON.parse(localStorage.getItem(GAME_KEY) ?? 'null') as Game | null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!game) return;
+    try {
+      // The undo history is not worth keeping across reloads.
+      localStorage.setItem(GAME_KEY, JSON.stringify({ ...game, past: [], future: [] }));
+    } catch { /* storage full or off */ }
+  }, [game]);
+  const playing = game?.status === 'playing';
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => { if (!document.hidden) dispatch({ type: 'second' }); }, 1000);
+    return () => clearInterval(timer);
+  }, [playing]);
+  return [game, dispatch] as const;
+};
+
+/** Runs the generator in the background. `progress` is null when idle. */
+export const useGenerator = (onDone: (puzzle: Puzzle) => void) => {
+  const worker = useRef<Worker | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  const cancel = useCallback(() => {
+    worker.current?.terminate();
+    worker.current = null;
+    setProgress(null);
+  }, []);
+  const generate = useCallback((settings: Settings) => {
+    cancel();
+    setFailed(false);
+    setProgress(0);
+    const w = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' });
+    worker.current = w;
+    w.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+      if (data.type === 'progress') setProgress(data.fraction);
+      else {
+        cancel();
+        done.current(data.puzzle);
+      }
+    };
+    w.onerror = () => {
+      cancel();
+      setFailed(true);
+    };
+    w.postMessage(settings);
+  }, [cancel]);
+  useEffect(() => cancel, [cancel]);
+  return { progress, failed, generate, cancel };
+};

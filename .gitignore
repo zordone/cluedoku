@@ -1,0 +1,10 @@
+notes
+node_modules
+dist
+.DS_Store
+.idea
+*.tsbuildinfo
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases

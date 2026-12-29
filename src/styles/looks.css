@@ -1,0 +1,110 @@
+/* The three design concepts, each in light and dark. */
+
+/* ---------- Dollhouse: soft, flat, no outlines, every room its own pastel ---------- */
+:root[data-look=dollhouse] {
+  color-scheme: light;
+  --font: 'Nunito Variable', sans-serif; --font-title: 'Nunito Variable', sans-serif; --title-weight: 850;
+  --radius: 14px; --border: 0 solid transparent; --input-border: 2px solid #ecd9e6;
+  --bg: #fcebf1; --surface: #ffffff; --ink: #4b3d5c; --soft-ink: #7d6c8d;
+  --accent: #e0708f; --on-accent: #ffffff; --accent-soft: #fbd0dc; --on-soft: #7a2f49; --focus: #8f86e8;
+  --shadow: 0 10px 30px #d9a3bb55; --shadow-small: 0 3px 10px #d9a3bb40;
+  --good: #6fbf8b; --good-soft: #d9f2de; --good-ink: #2e6a45; --bad: #d9506f; --bad-soft: #ffd9df; --bad-ink: #97283f;
+  --track: #ecdde8; --tick: #d8c6da; --backdrop: #fcebf1cc; --select-mix: 45%;
+  --floor-0: #fde2e8; --floor-1: #ddebfb; --floor-2: #fdf0cf; --floor-3: #dcf2df; --floor-4: #eae0fa; --floor-5: #fde6d3; --floor-6: #d5f0ee;
+  --grid: #ffffffb0; --wall: #8d7ba3; --wall-width: 11; --window: #c9ecfa; --room-ink: #6d5c80; --room-halo: #ffffffa0;
+  --mark: #7a6690; --obj-line: none; --obj-width: 0;
+}
+:root[data-look=dollhouse][data-theme=dark] {
+  color-scheme: dark; --input-border: 2px solid #55486b;
+  --bg: #2b2438; --surface: #3a314b; --ink: #f4eafa; --soft-ink: #bcaacb;
+  --accent: #f08fa9; --on-accent: #3a1724; --accent-soft: #6d4560; --on-soft: #ffe0e8; --focus: #b5adff;
+  --shadow: 0 10px 30px #0005; --shadow-small: 0 3px 10px #0003;
+  --good-soft: #2f5344; --good-ink: #c9f2d6; --bad: #f58aa0; --bad-soft: #63314a; --bad-ink: #ffd7de;
+  --track: #564a6b; --tick: #7c6d92; --backdrop: #1c1726cc; --select-mix: 32%;
+  --floor-0: #5b4055; --floor-1: #3f4c6c; --floor-2: #5b5145; --floor-3: #3f5852; --floor-4: #4f4570; --floor-5: #5f4a4b; --floor-6: #3b5662;
+  --grid: #ffffff16; --wall: #c9b6e0; --window: #8fcbe6; --room-ink: #eadff5; --room-halo: #2b243890; --mark: #efe2fa;
+}
+
+/* ---------- Sticker book: chunky outlines, solid drop shadows, clue stickers under the board ---------- */
+:root[data-look=stickers] {
+  color-scheme: light;
+  --font: 'Fredoka Variable', sans-serif; --font-title: 'Fredoka Variable', sans-serif; --title-weight: 650;
+  --radius: 16px; --line: #453a66; --border: 3px solid var(--line); --input-border: var(--border);
+  --bg: #d9d2fb; --surface: #ffffff; --ink: #453a66; --soft-ink: #6a5f8f;
+  --accent: #ffd66b; --on-accent: #453a66; --accent-soft: #b9f0d5; --on-soft: #2c4a48; --focus: #ff7fa5;
+  --shadow: 6px 6px 0 var(--line); --shadow-small: 3px 3px 0 var(--line);
+  --good: #58bd92; --good-soft: #c8f5dd; --good-ink: #225a43; --bad: #ff8aa0; --bad-soft: #ffd3da; --bad-ink: #8c2740;
+  --track: #e6e1fa; --tick: #453a66; --backdrop: #453a6699; --select-mix: 60%;
+  --floor-0: #fff6dd; --floor-1: #e3f7ee; --floor-2: #ffe6ec; --floor-3: #e6eeff; --floor-4: #fff0e2; --floor-5: #efe6ff; --floor-6: #e2f5fb;
+  --grid: #453a661c; --wall: #453a66; --wall-width: 12; --window: #a9e2fa; --room-ink: #5a4f80; --room-halo: #ffffffc0;
+  --mark: #ff6f95; --obj-line: #453a66; --obj-width: 4.500;
+}
+:root[data-look=stickers] body { background-image: radial-gradient(var(--dots, #c6bcf6) 3px, transparent 3.500px); background-size: 28px 28px; }
+:root[data-look=stickers][data-theme=dark] {
+  color-scheme: dark; --line: #17122a; --dots: #3c3465;
+  --bg: #332b57; --surface: #473d73; --ink: #f6f1ff; --soft-ink: #c3b8e6;
+  --accent: #ffd66b; --on-accent: #2a2247; --accent-soft: #3f8f7b; --on-soft: #e6fff5;
+  --good-soft: #2f6a58; --good-ink: #d2ffe9; --bad-soft: #7d3558; --bad-ink: #ffdfe6;
+  --track: #2c2550; --tick: #b3a6de; --backdrop: #17122ab3; --select-mix: 38%;
+  --floor-0: #5f5676; --floor-1: #436577; --floor-2: #6b4a72; --floor-3: #475592; --floor-4: #6d5570; --floor-5: #59489a; --floor-6: #41638c;
+  --grid: #17122a30; --wall: #17122a; --room-ink: #f1eaff; --room-halo: #2b244a90; --mark: #ffa3bb; --obj-line: #241d3d;
+}
+[data-look=stickers] button:hover:not(:disabled) { transform: translate(-1px, -1px); }
+[data-look=stickers] button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
+[data-look=stickers] .play { grid-template-columns: minmax(0, 1fr); }
+[data-look=stickers] .stage { max-width: 860px; }
+[data-look=stickers] .clues { grid-template-columns: repeat(auto-fit, minmax(max(290px, 30%), 1fr)); gap: 16px; order: 1; }
+[data-look=stickers] .help { order: 2; }
+[data-look=stickers] .clue:nth-child(odd) { rotate: -.7deg; }
+[data-look=stickers] .clue:nth-child(3n) { rotate: .8deg; }
+[data-look=stickers] .clue { background: color-mix(in oklab, var(--person) 22%, var(--surface)); }
+[data-look=stickers] .clue.selected { background: color-mix(in oklab, var(--person) var(--select-mix), var(--surface)); }
+[data-look=stickers] .clue-main:active:not(:disabled) { transform: none; }
+
+/* ---------- Toy box: wooden peg dolls, patterned floors, suspects on both sides of the board ---------- */
+:root[data-look=toybox] {
+  color-scheme: light;
+  --font: 'Quicksand Variable', sans-serif; --font-title: 'Quicksand Variable', sans-serif; --title-weight: 750;
+  --radius: 22px; --border: 2px solid #c9dfe6; --input-border: var(--border);
+  --bg: #e2f2f6; --surface: #fbfeff; --ink: #35505c; --soft-ink: #5f7c88;
+  --accent: #4f9fb0; --on-accent: #ffffff; --accent-soft: #ffe3a8; --on-soft: #634a16; --focus: #f29a76;
+  --shadow: 0 6px 0 #c9dfe6; --shadow-small: 0 3px 0 #c9dfe6;
+  --good: #74b98e; --good-soft: #dcf3e1; --good-ink: #2f6746; --bad: #dd6d5e; --bad-soft: #ffe0d9; --bad-ink: #92382b;
+  --track: #cfe3e9; --tick: #bcd5dd; --backdrop: #e2f2f6cc; --select-mix: 38%;
+  --floor-0: #fbeedd; --floor-1: #e3f1ec; --floor-2: #f9e7e6; --floor-3: #e6edf8; --floor-4: #f6f1d9; --floor-5: #eee8f5; --floor-6: #dff0f4;
+  --pattern: #35505c12; --grid: #35505c18; --wall: #b98f6b; --wall-width: 14; --window: #bfe6f5; --room-ink: #4c6672; --room-halo: #ffffffc0;
+  --mark: #dd7a5f; --obj-line: #7a5b4766; --obj-width: 2.500;
+}
+:root[data-look=toybox][data-theme=dark] {
+  color-scheme: dark; --border: 2px solid #35566a; --input-border: 2px solid #44697f;
+  --bg: #1b303d; --surface: #274252; --ink: #eaf6fa; --soft-ink: #a5c3d0;
+  --accent: #8fd0dd; --on-accent: #14303a; --accent-soft: #8a6a34; --on-soft: #fff0cf; --focus: #ffb491;
+  --shadow: 0 6px 0 #142530; --shadow-small: 0 3px 0 #142530;
+  --good-soft: #2d5a4a; --good-ink: #d3f6df; --bad: #f59382; --bad-soft: #6a3a38; --bad-ink: #ffe0da;
+  --track: #3c5d70; --tick: #5d8296; --backdrop: #12222cbf; --select-mix: 30%;
+  --floor-0: #4f4a4a; --floor-1: #345454; --floor-2: #54444f; --floor-3: #3a4c68; --floor-4: #504f42; --floor-5: #484765; --floor-6: #2f5566;
+  --pattern: #ffffff0c; --grid: #ffffff12; --wall: #d3a981; --window: #8ccbe2; --room-ink: #e2eff5; --room-halo: #1b303d90; --mark: #ffb29c; --obj-line: #1b303d80;
+}
+[data-look=toybox] .patterns { display: block; }
+[data-look=toybox] pattern { fill: var(--pattern); }
+@media (min-width: 1180px) {
+  [data-look=toybox] .app { max-width: 1480px; }
+  [data-look=toybox] .play { grid-template-columns: minmax(230px, 1fr) minmax(0, 800px) minmax(230px, 1fr); grid-template-rows: repeat(4, auto) auto 1fr; gap: 14px 22px; }
+  [data-look=toybox] .stage { grid-area: 1 / 2 / 7 / 3; }
+  [data-look=toybox] .clues { display: contents; }
+  [data-look=toybox] .clue { align-self: stretch; grid-column: 3; }
+  [data-look=toybox] .clue:nth-child(-n + 5) { grid-column: 1; }
+  [data-look=toybox] .clue:nth-child(1), [data-look=toybox] .clue:nth-child(6) { grid-row: 1; }
+  [data-look=toybox] .clue:nth-child(2), [data-look=toybox] .clue:nth-child(7) { grid-row: 2; }
+  [data-look=toybox] .clue:nth-child(3), [data-look=toybox] .clue:nth-child(8) { grid-row: 3; }
+  [data-look=toybox] .clue:nth-child(4), [data-look=toybox] .clue:nth-child(9) { grid-row: 4; }
+  [data-look=toybox] .clue:nth-child(5) { grid-row: 5; }
+  [data-look=toybox] .help { grid-row: 7; }
+}
+
+/* ---------- Dark mode, all looks: people, notes and X marks go on top of these, so they must not glow ---------- */
+:root[data-theme=dark] .obj-rug { --oa: #85607c !important; --ob: #6b4d66 !important; --oc: #a87f9c !important; }
+:root[data-theme=dark] .obj-sofa { --oa: #b5647a !important; --ob: #944f67 !important; --oc: #834459 !important; }
+:root[data-theme=dark] .obj-bed { --oa: #5a70b0 !important; --ob: #7f7c9c !important; --oc: #4a5c98 !important; }
+:root[data-theme=dark] .obj-bed .pillow { fill: #a5a0ba; }
+:root[data-theme=dark] .obj-chair { --oa: #b0744f !important; --ob: #8c5a44 !important; --oc: #7d4e38 !important; }
