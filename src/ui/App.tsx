@@ -1,15 +1,16 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { LANDMARK_NAMES, VICTIM_TEXT, clueText } from '../engine/clues';
 import type { Cell } from '../engine/grid';
 import { type Landmark, type PersonId, type Puzzle, VICTIM } from '../engine/types';
+import { LANGUAGES, type Language, TEXTS, TextContext, useText } from '../i18n';
 import { Avatar, PERSON_COLORS } from '../icons/Avatar';
+import { Flag } from '../icons/Flag';
 import { ObjectIcon } from '../icons/Furniture';
 import { LOOKS, type Look, LookContext } from '../icons/look';
 import { PrintSheet } from '../print/PrintSheet';
 import { Board, blockedCells, moveCursor } from './Board';
 import { UiIcon } from './UiIcon';
 import { type Action, type Game, SUSPECT_IDS, findMistakes, isSolvedBy, newGame, useGame, useGenerator, useStored } from './game';
-import { RULES, bandOf, formatTime, objectsIn } from './labels';
+import { bandOf, formatTime, objectsIn } from './labels';
 
 type Tool = { kind: 'person'; id: PersonId } | { kind: 'x' } | { kind: 'erase' };
 interface Preferences { difficulty: number; allowGuessing: boolean; autoX: boolean; printSolution: boolean }
@@ -57,6 +58,7 @@ const ConfirmButton = ({ onConfirm, question, children }: { onConfirm: () => voi
 const Clues = ({ game, selected, onSelect, onTick }: {
   game: Game; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void;
 }) => {
+  const t = useText();
   const { puzzle: { people, clues, scene }, ticks, marks } = game;
   return (
     <ul className="clues">
@@ -67,9 +69,9 @@ const Clues = ({ game, selected, onSelect, onTick }: {
         >
           <button className="clue-main" aria-pressed={selected === p} onClick={() => onSelect(p)}>
             <Avatar person={person} id={p} size={56} />
-            <span><b>{person.name}</b>{p === VICTIM ? VICTIM_TEXT : clueText(p, clues[p], scene, people)}</span>
+            <span><b>{t.person(person.name)}</b>{p === VICTIM ? t.victimClue : t.clue(p, clues[p], scene, people)}</span>
           </button>
-          <button className="tick" aria-pressed={ticks[p]} aria-label={`Tick off ${person.name}'s clue`} onClick={() => onTick(p)}>
+          <button className="tick" aria-pressed={ticks[p]} aria-label={t.tickClue(person.name)} onClick={() => onTick(p)}>
             <UiIcon name="check" size={16} />
           </button>
         </li>
@@ -88,23 +90,29 @@ const Confetti = () => (
   </div>
 );
 
-const ObjectList = ({ title, kinds }: { title: string; kinds: Landmark[] }) => (
-  <div className="objects">
-    <h3>{title}</h3>
-    <ul>{kinds.map((k) => <li key={k}><ObjectIcon kind={k} size={36} />{LANDMARK_NAMES[k]}</li>)}</ul>
-  </div>
-);
+const ObjectList = ({ title, kinds }: { title: string; kinds: Landmark[] }) => {
+  const t = useText();
+  return (
+    <div className="objects">
+      <h3>{title}</h3>
+      <ul>{kinds.map((k) => <li key={k}><ObjectIcon kind={k} size={36} />{t.landmarks[k]}</li>)}</ul>
+    </div>
+  );
+};
+
+type Message = { kind: 'mistakes'; count: number } | { kind: 'wrongAccusation' };
 
 const Play = ({ game, dispatch, prefs, setPrefs }: {
   game: Game; dispatch: (a: Action) => void; prefs: Preferences; setPrefs: (p: Preferences) => void;
 }) => {
+  const t = useText();
   const { puzzle, marks, status } = game;
   const { scene, people, murderer, rating } = puzzle;
   const [tool, setTool] = useState<Tool>({ kind: 'person', id: 0 });
   const [noting, setNoting] = useState(false);
   const [cursor, setCursor] = useState<Cell | null>(null);
   const [wrong, setWrong] = useState<Set<Cell>>(new Set());
-  const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const blocked = blockedCells(scene);
   const playing = status === 'playing';
@@ -148,9 +156,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const check = () => {
     const mistakes = findMistakes(game);
     setWrong(mistakes);
-    setMessage(mistakes.size
-      ? { text: `${mistakes.size} ${mistakes.size === 1 ? 'cell is' : 'cells are'} wrong.`, bad: true }
-      : { text: 'All good so far.', bad: false });
+    setMessage({ kind: 'mistakes', count: mistakes.size });
   };
   const accuse = (p: PersonId) => {
     if (isSolvedBy(game, p)) {
@@ -158,24 +164,27 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
       dispatch({ type: 'solved' });
       setCelebrate(true);
     } else {
-      setMessage({ text: 'That doesn\'t add up. Either the board or the accusation is off.', bad: true });
+      setMessage({ kind: 'wrongAccusation' });
     }
   };
 
   const allPlaced = marks.at.every((c) => c !== null);
   const objects = objectsIn(scene);
-  const crimeRoom = scene.rooms[scene.roomOf[puzzle.solution[VICTIM]]].name.toLowerCase();
+  const crimeRoom = scene.rooms[scene.roomOf[puzzle.solution[VICTIM]]].name;
+  const allGood = message?.kind === 'mistakes' && message.count === 0;
+  const messageText = message && (message.kind === 'wrongAccusation' ? t.wrongAccusation
+    : allGood ? t.noMistakes : t.mistakes(message.count));
 
   return (
     <>
       <main className="play">
         <section className="stage">
           <div className="case">
-            <h2>{scene.title}</h2>
+            <h2>{t.title(scene.title)}</h2>
             <p>
-              <span>{bandOf(rating.score)}, {rating.score}</span>
-              {rating.needsGuessing && <span>Needs guessing</span>}
-              <span>Seed <code>{puzzle.seed}</code></span>
+              <span>{t.bands[bandOf(rating.score)]}, {rating.score}</span>
+              {rating.needsGuessing && <span>{t.needsGuessing}</span>}
+              <span>{t.seed} <code>{puzzle.seed}</code></span>
               <span className="time">{formatTime(game.seconds)}</span>
             </p>
           </div>
@@ -187,36 +196,36 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
             />
           </div>
           <div className="tools">
-            <div className="group" role="group" aria-label="Tools">
-              <button aria-pressed={tool.kind === 'x'} onClick={() => setTool({ kind: 'x' })}><UiIcon name="x" />Cross out</button>
-              <button aria-pressed={tool.kind === 'erase'} onClick={() => setTool({ kind: 'erase' })}><UiIcon name="eraser" />Erase</button>
-              <button aria-pressed={noting} onClick={() => setNoting(!noting)}><UiIcon name="pencil" />Notes</button>
+            <div className="group" role="group" aria-label={t.tools}>
+              <button aria-pressed={tool.kind === 'x'} onClick={() => setTool({ kind: 'x' })}><UiIcon name="x" />{t.crossOut}</button>
+              <button aria-pressed={tool.kind === 'erase'} onClick={() => setTool({ kind: 'erase' })}><UiIcon name="eraser" />{t.erase}</button>
+              <button aria-pressed={noting} onClick={() => setNoting(!noting)}><UiIcon name="pencil" />{t.notes}</button>
             </div>
-            <div className="group" role="group" aria-label="History">
-              <button disabled={!game.past.length || !playing} onClick={() => dispatch({ type: 'undo' })} aria-label="Undo"><UiIcon name="undo" /></button>
-              <button disabled={!game.future.length || !playing} onClick={() => dispatch({ type: 'redo' })} aria-label="Redo"><UiIcon name="redo" /></button>
-              <ConfirmButton question="Clear all?" onConfirm={() => dispatch({ type: 'reset' })}><UiIcon name="reset" />Reset</ConfirmButton>
+            <div className="group" role="group" aria-label={t.history}>
+              <button disabled={!game.past.length || !playing} onClick={() => dispatch({ type: 'undo' })} aria-label={t.undo}><UiIcon name="undo" /></button>
+              <button disabled={!game.future.length || !playing} onClick={() => dispatch({ type: 'redo' })} aria-label={t.redo}><UiIcon name="redo" /></button>
+              <ConfirmButton question={t.resetQuestion} onConfirm={() => dispatch({ type: 'reset' })}><UiIcon name="reset" />{t.reset}</ConfirmButton>
             </div>
-            <div className="group" role="group" aria-label="Help">
-              <button disabled={!playing} onClick={check}><UiIcon name="check" />Check</button>
-              {playing && <ConfirmButton question="Give up?" onConfirm={() => dispatch({ type: 'reveal' })}><UiIcon name="eye" />Reveal</ConfirmButton>}
+            <div className="group" role="group" aria-label={t.help}>
+              <button disabled={!playing} onClick={check}><UiIcon name="check" />{t.check}</button>
+              {playing && <ConfirmButton question={t.revealQuestion} onConfirm={() => dispatch({ type: 'reveal' })}><UiIcon name="eye" />{t.reveal}</ConfirmButton>}
             </div>
-            <Toggle checked={prefs.autoX} onChange={(autoX) => setPrefs({ ...prefs, autoX })}>Cross out rows and columns for me</Toggle>
+            <Toggle checked={prefs.autoX} onChange={(autoX) => setPrefs({ ...prefs, autoX })}>{t.autoX}</Toggle>
           </div>
           <div aria-live="polite">
-            {message && <p key={message.text} className={`message${message.bad ? ' bad' : ''}`}>{message.text}</p>}
+            {message && <p key={messageText} className={`message${allGood ? '' : ' bad'}`}>{messageText}</p>}
             {!playing && (
               <p className="message">
-                {status === 'solved' ? 'Case closed. ' : ''}{people[murderer].name} murdered {people[VICTIM].name} in the {crimeRoom}.
+                {status === 'solved' && `${t.caseClosed} `}{t.verdict(people[murderer].name, people[VICTIM].name, crimeRoom)}
               </p>
             )}
           </div>
           {playing && allPlaced && (
             <div className="accuse">
-              <h3>Everyone is placed. Who did it?</h3>
+              <h3>{t.whoDidIt}</h3>
               <div>
                 {SUSPECT_IDS.map((p) => (
-                  <button key={p} onClick={() => accuse(p)}><Avatar person={people[p]} id={p} size={52} />{people[p].name}</button>
+                  <button key={p} onClick={() => accuse(p)}><Avatar person={people[p]} id={p} size={52} />{t.person(people[p].name)}</button>
                 ))}
               </div>
             </div>
@@ -226,23 +235,20 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
           onSelect={(id) => setTool({ kind: 'person', id })} onTick={(person) => dispatch({ type: 'tick', person })} />
         <section className="help">
           <div>
-            <h3>Rules</h3>
-            <ul className="rules">{RULES.map((r) => <li key={r}>{r}</li>)}</ul>
+            <h3>{t.rulesTitle}</h3>
+            <ul className="rules">{t.rules.map((r) => <li key={r}>{r}</li>)}</ul>
           </div>
-          <ObjectList title="People can be on these" kinds={objects.open} />
-          <ObjectList title="Nobody can be on these" kinds={objects.blocked} />
-          <p className="keys">
-            Right-click crosses out a cell. On the board, use the arrow keys, a letter to place that person,
-            Shift and a letter for a note, X to cross out, and Backspace to clear.
-          </p>
+          <ObjectList title={t.openObjects} kinds={objects.open} />
+          <ObjectList title={t.blockedObjects} kinds={objects.blocked} />
+          <p className="keys">{t.keys}</p>
         </section>
       </main>
-      <Dialog open={celebrate} onClose={() => setCelebrate(false)} className="win" label="Solved">
+      <Dialog open={celebrate} onClose={() => setCelebrate(false)} className="win" label={t.solved}>
         <Confetti />
         <Avatar person={people[murderer]} id={murderer} size={128} />
-        <h2>It was {people[murderer].name}!</h2>
-        <p>In the {crimeRoom}, alone with {people[VICTIM].name}. You solved it in {formatTime(game.seconds)}.</p>
-        <button className="primary" onClick={() => setCelebrate(false)}>Look at the board</button>
+        <h2>{t.itWas(people[murderer].name)}</h2>
+        <p>{t.winDetails(people[VICTIM].name, crimeRoom, formatTime(game.seconds))}</p>
+        <button className="primary" onClick={() => setCelebrate(false)}>{t.lookAtBoard}</button>
       </Dialog>
     </>
   );
@@ -255,6 +261,8 @@ export const App = () => {
   const [theme, setTheme] = useStored<'light' | 'dark'>('murdoku.theme', () =>
     (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   const [look, setLook] = useStored<Look>('murdoku.look', 'dollhouse');
+  const [language, setLanguage] = useStored<Language>('murdoku.language', 'en');
+  const t = TEXTS[language] ?? TEXTS.en;
   const [seed, setSeed] = useState('');
   const [panel, setPanel] = useState<'new' | 'print' | null>(null);
   const { progress, failed, generate, cancel } = useGenerator((puzzle: Puzzle) =>
@@ -270,76 +278,80 @@ export const App = () => {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.look = look;
-  }, [theme, look]);
+    document.documentElement.lang = language;
+  }, [theme, look, language]);
 
   return (
-    <LookContext.Provider value={look}>
+    <TextContext.Provider value={t}><LookContext.Provider value={look}>
       <div className="app">
         <header className="top">
           <h1>Murdoku</h1>
-          <div className="looks" role="group" aria-label="Design concept">
-            {LOOKS.map((l) => <button key={l.id} aria-pressed={look === l.id} onClick={() => setLook(l.id)}>{l.name}</button>)}
+          <div className="looks" role="group" aria-label={t.designConcept}>
+            {LOOKS.map((l) => <button key={l} aria-pressed={look === l} onClick={() => setLook(l)}>{t.looks[l]}</button>)}
           </div>
           <div className="top-actions">
-            <button className="round" aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            <div className="languages" role="group" aria-label={t.language}>
+              {LANGUAGES.map(({ id, name }) => (
+                <button key={id} aria-pressed={language === id} aria-label={name} title={name} lang={id} onClick={() => setLanguage(id)}>
+                  <Flag language={id} />
+                </button>
+              ))}
+            </div>
+            <button className="round" aria-label={theme === 'dark' ? t.toLight : t.toDark}
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
               <span key={theme} className="spin-in"><UiIcon name={theme === 'dark' ? 'sun' : 'moon'} /></span>
             </button>
-            <button disabled={!game} onClick={() => setPanel('print')}><UiIcon name="print" />Print</button>
-            <button className="primary" onClick={() => setPanel('new')}><UiIcon name="plus" />New puzzle</button>
+            <button disabled={!game} onClick={() => setPanel('print')}><UiIcon name="print" />{t.print}</button>
+            <button className="primary" onClick={() => setPanel('new')}><UiIcon name="plus" />{t.newPuzzle}</button>
           </div>
         </header>
-        {failed && <p className="message bad">Generating the puzzle failed. Please try again.</p>}
+        {failed && <p className="message bad">{t.failed}</p>}
         {game && <Play key={`${game.puzzle.seed}-${game.puzzle.target}-${game.puzzle.allowGuessing}`} game={game} dispatch={dispatch} prefs={prefs} setPrefs={setPrefs} />}
         {busy && (
           <div className="busy" role="status">
             <div>
               <span className="magnifier"><UiIcon name="search" size={72} /></span>
-              <p>Planning the perfect crime</p>
+              <p>{t.generating}</p>
               <div className="bar"><i style={{ width: `${8 + progress * 92}%` }} /></div>
-              {game && <button onClick={cancel}>Cancel</button>}
+              {game && <button onClick={cancel}>{t.cancel}</button>}
             </div>
           </div>
         )}
-        <Dialog open={panel === 'new'} onClose={() => setPanel(null)} label="New puzzle">
+        <Dialog open={panel === 'new'} onClose={() => setPanel(null)} label={t.newPuzzle}>
           <form onSubmit={(e) => { e.preventDefault(); start(); }}>
-            <h2>New puzzle</h2>
+            <h2>{t.newPuzzle}</h2>
             <label className="difficulty">
-              <span>Difficulty <b>{prefs.difficulty}</b> {bandOf(prefs.difficulty)}</span>
+              <span>{t.difficulty} <b>{prefs.difficulty}</b> {t.bands[bandOf(prefs.difficulty)]}</span>
               <input type="range" min="0" max="100" value={prefs.difficulty}
                 onChange={(e) => setPrefs({ ...prefs, difficulty: Number(e.target.value) })} />
             </label>
             <Toggle checked={prefs.allowGuessing} onChange={(allowGuessing) => setPrefs({ ...prefs, allowGuessing })}>
-              Allow puzzles that need guessing
+              {t.allowGuessing}
             </Toggle>
-            <p className="hint">
-              {prefs.allowGuessing
-                ? 'Some hard puzzles may need trial and error. There is still only one solution.'
-                : 'Every puzzle can be solved by logic alone.'}
-            </p>
-            <label className="seed"><span>Seed</span>
-              <input type="text" value={seed} placeholder="Random" maxLength={40} onChange={(e) => setSeed(e.target.value)} />
+            <p className="hint">{prefs.allowGuessing ? t.guessingOn : t.guessingOff}</p>
+            <label className="seed"><span>{t.seed}</span>
+              <input type="text" value={seed} placeholder={t.randomSeed} maxLength={40} onChange={(e) => setSeed(e.target.value)} />
             </label>
-            <p className="hint">The same seed and settings always give the same puzzle.</p>
+            <p className="hint">{t.seedHint}</p>
             <div className="dialog-actions">
-              <button type="button" onClick={() => setPanel(null)}>Cancel</button>
-              <button className="primary" type="submit">Generate</button>
+              <button type="button" onClick={() => setPanel(null)}>{t.cancel}</button>
+              <button className="primary" type="submit">{t.generate}</button>
             </div>
           </form>
         </Dialog>
-        <Dialog open={panel === 'print'} onClose={() => setPanel(null)} label="Print">
-          <h2>Print</h2>
-          <p>A blank copy of this puzzle on one page, black and white and light on ink.</p>
+        <Dialog open={panel === 'print'} onClose={() => setPanel(null)} label={t.print}>
+          <h2>{t.print}</h2>
+          <p>{t.printIntro}</p>
           <Toggle checked={prefs.printSolution} onChange={(printSolution) => setPrefs({ ...prefs, printSolution })}>
-            Add the solution on a second page
+            {t.printSolution}
           </Toggle>
           <div className="dialog-actions">
-            <button onClick={() => setPanel(null)}>Cancel</button>
-            <button className="primary" onClick={() => { setPanel(null); setTimeout(() => window.print(), 50); }}>Print</button>
+            <button onClick={() => setPanel(null)}>{t.cancel}</button>
+            <button className="primary" onClick={() => { setPanel(null); setTimeout(() => window.print(), 50); }}>{t.print}</button>
           </div>
         </Dialog>
       </div>
       {game && <PrintSheet puzzle={game.puzzle} withSolution={prefs.printSolution} />}
-    </LookContext.Provider>
+    </LookContext.Provider></TextContext.Provider>
   );
 };

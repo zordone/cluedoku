@@ -12,9 +12,10 @@
   .p-top { display: grid; grid-template-columns: 146mm 1fr; gap: 4mm; }
   .p-top aside { display: flex; flex-direction: column; gap: 3mm; }
   .p-board { width: 146mm; height: 146mm; }
-  .p-objects { display: grid; grid-template-columns: 1fr 1fr; gap: .6mm 1mm; font-size: 7.5pt; }
+  .p-objects { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: .6mm 1mm; font-size: 7.5pt; }
   .p-objects b { grid-column: 1 / -1; font-size: 8.5pt; }
   .p-objects span { display: flex; align-items: center; gap: 1mm; }
+  .p-objects svg { flex: none; }
   .p-notes { flex: 1; border: .25mm solid #999; border-radius: 2mm; padding: 1.5mm 2mm; font-size: 8.5pt; }
   .p-clues { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm 6mm; }
   .p-clues li { display: flex; align-items: center; gap: 2.5mm; min-height: 11.5mm; }

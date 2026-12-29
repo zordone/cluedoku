@@ -3,6 +3,7 @@ import { CELLS, type Cell, N, SIDES, cellAt, colOf, neighbour, rowOf } from '../
 import { furnitureCells, isOccupiable } from '../engine/scene';
 import type { Person, PersonId, Scene } from '../engine/types';
 import { AvatarShape, PERSON_COLORS } from '../icons/Avatar';
+import { useText } from '../i18n';
 import { FurnitureShape } from '../icons/Furniture';
 
 const ALL = Array.from({ length: CELLS }, (_, c) => c);
@@ -80,18 +81,21 @@ export const SceneLayer = memo(({ scene }: { scene: Scene }) => {
 });
 
 /** Drawn last, so that nobody stands in front of a room's name. */
-export const RoomNames = memo(({ scene }: { scene: Scene }) => (
-  <g className="room-names">
-    {labelCells(scene).map((c, room) => {
-      const underWindow = scene.windows.some((w) => w.cell === c && w.side === 'N');
-      return (
-        <text key={room} className="room-name" x={colOf(c) * 100 + 10} y={rowOf(c) * 100 + (underWindow ? 27 : 22)}>
-          {scene.rooms[room].name}
-        </text>
-      );
-    })}
-  </g>
-));
+export const RoomNames = memo(({ scene }: { scene: Scene }) => {
+  const t = useText();
+  return (
+    <g className="room-names">
+      {labelCells(scene).map((c, room) => {
+        const underWindow = scene.windows.some((w) => w.cell === c && w.side === 'N');
+        return (
+          <text key={room} className="room-name" x={colOf(c) * 100 + 10} y={rowOf(c) * 100 + (underWindow ? 27 : 22)}>
+            {t.room(scene.rooms[room].name)}
+          </text>
+        );
+      })}
+    </g>
+  );
+});
 
 export const LineNumbers = () => (
   <g className="line-numbers">
@@ -129,6 +133,7 @@ interface Props {
 }
 
 export const Board = ({ scene, people, marks, autoX, wrong, cursor, selected, locked, onCell, onToggleX, onKey }: Props) => {
+  const t = useText();
   const blocked = useMemo(() => blockedCells(scene), [scene]);
   const placed = marks.at.filter((c) => c !== null);
   const crossed = (c: Cell) => autoX && placed.some((p) => p !== c && (rowOf(p) === rowOf(c) || colOf(p) === colOf(c)));
@@ -136,15 +141,15 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, selected, lo
     const who = marks.at.indexOf(c);
     const thing = scene.furniture.find((f) => furnitureCells(f).includes(c));
     return [
-      `Row ${rowOf(c) + 1}, column ${colOf(c) + 1}`, scene.rooms[scene.roomOf[c]].name, thing?.kind,
-      who >= 0 ? people[who].name : marks.x[c] ? 'crossed out' : null,
+      t.cell(rowOf(c) + 1, colOf(c) + 1), t.room(scene.rooms[scene.roomOf[c]].name), thing && t.landmarks[thing.kind],
+      who >= 0 ? t.person(people[who].name) : marks.x[c] ? t.crossedOut : null,
     ].filter(Boolean).join(', ');
   };
 
   return (
     <svg
       className={`board${locked ? ' locked' : ''}`} viewBox={BOARD_VIEW} tabIndex={0} role="application"
-      aria-label="Puzzle board. Move with the arrow keys, press a letter to place that person, X to cross out."
+      aria-label={t.board}
       onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}
     >
       <LineNumbers />

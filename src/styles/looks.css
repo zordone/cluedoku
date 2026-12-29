@@ -106,5 +106,5 @@
 :root[data-theme=dark] .obj-rug { --oa: #85607c !important; --ob: #6b4d66 !important; --oc: #a87f9c !important; }
 :root[data-theme=dark] .obj-sofa { --oa: #b5647a !important; --ob: #944f67 !important; --oc: #834459 !important; }
 :root[data-theme=dark] .obj-bed { --oa: #5a70b0 !important; --ob: #7f7c9c !important; --oc: #4a5c98 !important; }
-:root[data-theme=dark] .obj-bed .pillow { fill: #a5a0ba; }
+@media screen { :root[data-theme=dark] .obj-bed .pillow { fill: #a5a0ba; } }
 :root[data-theme=dark] .obj-chair { --oa: #b0744f !important; --ob: #8c5a44 !important; --oc: #7d4e38 !important; }

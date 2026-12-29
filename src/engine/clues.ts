@@ -3,7 +3,7 @@ import {
 } from './grid';
 import { furnitureCells, isOccupiable } from './scene';
 import {
-  type Direction, type Landmark, type ObjectKind, PEOPLE, type Person, type PersonId, type Scene, type Statement,
+  type Direction, type Landmark, type ObjectKind, PEOPLE, type PersonId, type Scene, type Statement,
   SUSPECTS, VICTIM,
 } from './types';
 
@@ -186,57 +186,6 @@ export const trueStatements = (g: Geometry, p: PersonId, solution: readonly Cell
       // Statements that rule nothing out are noise.
       && (!cells || size(cells) < size(g.free)));
 };
-
-// ---------------------------------------------------------------------------
-// Wording
-// ---------------------------------------------------------------------------
-
-export const LANDMARK_NAMES: Record<Landmark, string> = {
-  chair: 'chair', sofa: 'sofa', bed: 'bed', rug: 'rug', table: 'table', bookshelf: 'bookshelf',
-  plant: 'plant', tv: 'TV', lamp: 'lamp', stove: 'stove', sink: 'sink', piano: 'piano',
-  barrel: 'barrel', clock: 'clock', statue: 'statue', safe: 'safe', window: 'window',
-};
-const a = (x: Landmark) => `a ${LANDMARK_NAMES[x]}`;
-const ON_VERB: Partial<Record<ObjectKind, string>> = { chair: 'sitting', sofa: 'sitting', bed: 'lying', rug: 'standing' };
-
-/** The part after "He was" / "She was". */
-const phrase = (s: Statement, scene: Scene, people: readonly Person[]): string => {
-  switch (s.type) {
-    case 'inRoom': return `in the ${roomInSentence(scene.rooms[s.room].name)}`;
-    case 'inRow': return `in row ${s.row + 1}`;
-    case 'inCol': return `in column ${s.col + 1}`;
-    case 'corner': return 'in a corner of a room';
-    case 'on': return `${ON_VERB[s.kind]} on ${a(s.kind)}`;
-    case 'onFloor': return 'not on any furniture or rug';
-    case 'beside': return `beside ${a(s.what)}`;
-    case 'notBeside': return `not beside ${a(s.what)}`;
-    case 'onlyOn': return `the only person on ${a(s.kind)}`;
-    case 'onlyBeside': return `the only person beside ${a(s.what)}`;
-    case 'sameRoom': return `in the same room as ${people[s.who].name}`;
-    case 'notSameRoom': return `not in the same room as ${people[s.who].name}`;
-    case 'aloneWith': return `alone in a room with ${people[s.who].name}`;
-    case 'direction': return `further ${s.dir} than ${people[s.who].name}`;
-    case 'exactDirection': {
-      const unit = s.dir === 'north' || s.dir === 'south' ? 'row' : 'column';
-      return `exactly ${s.distance} ${unit}${s.distance > 1 ? 's' : ''} ${s.dir} of ${people[s.who].name}`;
-    }
-    case 'alone': return 'alone in a room';
-    case 'roomCount': return `one of exactly ${s.count} people in a room`;
-    case 'sharesWithOn': return `sharing a room with someone on ${a(s.kind)}`;
-    case 'sharesWithBeside': return `sharing a room with someone beside ${a(s.what)}`;
-  }
-};
-
-const roomInSentence = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);
-
-export const clueText = (
-  p: PersonId, clue: readonly Statement[], scene: Scene, people: readonly Person[],
-): string => {
-  const subject = people[p].pronoun === 'he' ? 'He' : 'She';
-  return `${subject} was ${clue.map((s) => phrase(s, scene, people)).join(', and ')}.`;
-};
-
-export const VICTIM_TEXT = 'The victim. Alone in a room with the murderer.';
 
 export const allPrims = (g: Geometry, clues: readonly (readonly Statement[])[]): Prim[] => [
   VICTIM_RULE,

@@ -1,0 +1,232 @@
+import type { Direction, Landmark, ObjectKind, Person, Scene, Statement } from '../engine/types';
+import type { Text } from './en';
+import { inReadingOrder } from './order';
+
+/** Hungarian names with the same initials. Avoids Cs, Gy and the like, which are letters of their own. */
+export const NAMES: Record<string, string> = {
+  Arthur: 'Artúr', Albert: 'Ádám', Angus: 'András', Agatha: 'Ágota', Alice: 'Anna', Audrey: 'Andrea',
+  Bernard: 'Bernát', Boris: 'Barnabás', Basil: 'Balázs', Beatrice: 'Beáta', Bella: 'Bella', Bridget: 'Brigitta',
+  Conrad: 'Ciprián', Cecil: 'Cirill', Cedric: 'Cézár', Clara: 'Cintia', Celeste: 'Celina', Cora: 'Cecília',
+  Desmond: 'Dezső', Duncan: 'Dénes', Dexter: 'Dávid', Daphne: 'Dalma', Dorothy: 'Dóra', Delia: 'Diána',
+  Edgar: 'Ernő', Edmund: 'Ede', Elliot: 'Endre', Edith: 'Edit', Eleanor: 'Eleonóra', Esther: 'Eszter',
+  Felix: 'Ferenc', Franklin: 'Frigyes', Fergus: 'Fülöp', Florence: 'Flóra', Fiona: 'Fanni', Frida: 'Franciska',
+  Gilbert: 'Géza', George: 'Gábor', Gordon: 'Gergő', Greta: 'Gréta', Gloria: 'Gizella', Gwen: 'Gabriella',
+  Horace: 'Henrik', Hugo: 'Hugó', Humphrey: 'Hunor', Harriet: 'Hajnalka', Hazel: 'Hanna', Helena: 'Helga',
+  Victor: 'Viktor', Vincent: 'Vince', Virgil: 'Vilmos', Victoria: 'Viktória', Violet: 'Viola', Vera: 'Vera',
+};
+
+/** Name, and the form that means "in the ...". */
+export const ROOMS: Record<string, [name: string, inside: string]> = {
+  Library: ['Könyvtár', 'könyvtárban'],
+  Kitchen: ['Konyha', 'konyhában'],
+  'Dining room': ['Ebédlő', 'ebédlőben'],
+  Bedroom: ['Hálószoba', 'hálószobában'],
+  Study: ['Dolgozószoba', 'dolgozószobában'],
+  'Living room': ['Nappali', 'nappaliban'],
+  Conservatory: ['Télikert', 'télikertben'],
+  'Wine cellar': ['Borospince', 'borospincében'],
+  'Music room': ['Zeneszoba', 'zeneszobában'],
+  Reception: ['Recepció', 'recepción'],
+  Boardroom: ['Tárgyaló', 'tárgyalóban'],
+  Canteen: ['Étkezde', 'étkezdében'],
+  Archive: ['Irattár', 'irattárban'],
+  "Boss's office": ['Főnöki iroda', 'főnöki irodában'],
+  Lounge: ['Pihenő', 'pihenőben'],
+  'Sick bay': ['Betegszoba', 'betegszobában'],
+  Storeroom: ['Raktár', 'raktárban'],
+  Workshop: ['Műhely', 'műhelyben'],
+  Lobby: ['Előcsarnok', 'előcsarnokban'],
+  Bar: ['Bár', 'bárban'],
+  Restaurant: ['Étterem', 'étteremben'],
+  Suite: ['Lakosztály', 'lakosztályban'],
+  'Twin room': ['Kétágyas szoba', 'kétágyas szobában'],
+  'Back office': ['Hátsó iroda', 'hátsó irodában'],
+  'Reading room': ['Olvasóterem', 'olvasóteremben'],
+  Ballroom: ['Bálterem', 'bálteremben'],
+};
+
+export const TITLES: Record<string, string> = {
+  'Murder at the Manor': 'Gyilkosság az udvarházban',
+  'The Last Weekend': 'Az utolsó hétvége',
+  'A Death in the Family': 'Haláleset a családban',
+  'The Cold Inheritance': 'A hideg örökség',
+  Terminated: 'Végleges felmondás',
+  'The Final Meeting': 'Az utolsó értekezlet',
+  'Out of Office': 'Házon kívül',
+  'Death by Deadline': 'Halálos határidő',
+  'Checked Out': 'Végső kijelentkezés',
+  'Do Not Disturb': 'Ne zavarjanak!',
+  'Death off Season': 'Halál holtszezonban',
+  'The Late Guest': 'A néhai vendég',
+};
+
+export const THEME_NAMES: Record<string, string> = {
+  'Country manor': 'Vidéki udvarház', Office: 'Iroda', 'Seaside hotel': 'Tengerparti szálloda',
+};
+
+const landmarks: Record<Landmark, string> = {
+  chair: 'szék', sofa: 'kanapé', bed: 'ágy', rug: 'szőnyeg', table: 'asztal', bookshelf: 'könyvespolc',
+  plant: 'növény', tv: 'tévé', lamp: 'lámpa', stove: 'tűzhely', sink: 'mosogató', piano: 'zongora',
+  barrel: 'hordó', clock: 'állóóra', statue: 'szobor', safe: 'széf', window: 'ablak',
+};
+
+// ---------------------------------------------------------------------------
+// Endings. Good enough for the names above (see the tests), not for any word.
+// ---------------------------------------------------------------------------
+
+/** Vowel harmony: decided by the last vowel that isn't i or í. */
+const isBack = (word: string): boolean => {
+  const vowels = word.toLowerCase().match(/[aáoóuúeéöőüű]/g);
+  return vowels !== null && 'aáoóuú'.includes(vowels[vowels.length - 1]);
+};
+/** A final a or e becomes long before an ending. */
+const stem = (word: string): string => word.replace(/a$/, 'á').replace(/e$/, 'é');
+
+/** "with ..." (-val, -vel). The v turns into the word's last consonant. */
+export const withName = (word: string): string => {
+  const ending = isBack(word) ? 'al' : 'el';
+  if (/[aáeéiíoóöőuúüű]$/i.test(word)) return `${stem(word)}v${ending}`;
+  if (/([^aáeéiíoóöőuúüű])\1$/.test(word)) return word + ending;
+  // Two-letter consonants double only their first letter: Balázs, Balázzsal.
+  const last = word.match(/(sz|zs|cs|gy|ly|ny|ty)$/)?.[0] ?? word.slice(-1);
+  return word.slice(0, -last.length) + last[0] + last + ending;
+};
+/** "from ..." (-tól, -től) */
+export const fromName = (word: string): string => stem(word) + (isBack(word) ? 'tól' : 'től');
+
+const person = (name: string): string => NAMES[name] ?? name;
+const the = (word: string): string => `${/^[aáeéiíoóöőuúüű]/i.test(word) ? 'az' : 'a'} ${word}`;
+const inRoom = (room: string): string => the(ROOMS[room]?.[1] ?? room);
+/** "az 1." and "az 5.", because of "első" and "ötödik". */
+const nth = (n: number): string => `${n === 1 || n === 5 ? 'az' : 'a'} ${n}.`;
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+const ON: Partial<Record<ObjectKind, [where: string, verb: string]>> = {
+  chair: ['széken', 'ült'], sofa: ['kanapén', 'ült'], bed: ['ágyon', 'feküdt'], rug: ['szőnyegen', 'állt'],
+};
+const FURTHER: Record<Direction, string> = {
+  north: 'északabbra', south: 'délebbre', east: 'keletebbre', west: 'nyugatabbra',
+};
+const TOWARDS: Record<Direction, string> = { north: 'északra', south: 'délre', east: 'keletre', west: 'nyugatra' };
+const PEOPLE_COUNT: Record<number, string> = { 2: 'ketten', 3: 'hárman', 4: 'négyen' };
+
+/** A whole clause, without a subject: Hungarian doesn't need one. */
+const clause = (s: Statement, scene: Scene, people: readonly Person[]): string => {
+  switch (s.type) {
+    case 'inRoom': return `${inRoom(scene.rooms[s.room].name)} volt`;
+    case 'inRow': return `${nth(s.row + 1)} sorban volt`;
+    case 'inCol': return `${nth(s.col + 1)} oszlopban volt`;
+    case 'corner': return 'egy helyiség sarkában volt';
+    case 'on': return `egy ${ON[s.kind]!.join(' ')}`;
+    case 'onFloor': return 'nem volt sem bútoron, sem szőnyegen';
+    case 'beside': return `egy ${landmarks[s.what]} mellett volt`;
+    case 'notBeside': return `egyetlen ${landmarks[s.what]} mellett sem volt`;
+    case 'onlyOn': return `csak ő ${ON[s.kind]![1]} ${ON[s.kind]![0]}`;
+    case 'onlyBeside': return `csak ő volt ${landmarks[s.what]} mellett`;
+    case 'sameRoom': return `ugyanabban a helyiségben volt, mint ${person(people[s.who].name)}`;
+    case 'notSameRoom': return `nem ugyanabban a helyiségben volt, mint ${person(people[s.who].name)}`;
+    case 'aloneWith': return `kettesben volt egy helyiségben ${withName(person(people[s.who].name))}`;
+    case 'direction': return `${FURTHER[s.dir]} volt, mint ${person(people[s.who].name)}`;
+    case 'exactDirection': {
+      const unit = s.dir === 'north' || s.dir === 'south' ? 'sorral' : 'oszloppal';
+      return `pontosan ${s.distance} ${unit} ${TOWARDS[s.dir]} volt ${fromName(person(people[s.who].name))}`;
+    }
+    case 'alone': return 'egyedül volt egy helyiségben';
+    case 'roomCount': return `vele együtt pontosan ${PEOPLE_COUNT[s.count]} voltak a helyiségben`;
+    case 'sharesWithOn': return `volt vele a helyiségben valaki, aki egy ${ON[s.kind]!.join(' ')}`;
+    case 'sharesWithBeside': return `volt vele a helyiségben valaki, aki egy ${landmarks[s.what]} mellett állt`;
+  }
+};
+
+export const hu: Text = {
+  person,
+  room: (name) => ROOMS[name]?.[0] ?? name,
+  title: (title) => TITLES[title] ?? title,
+  theme: (theme) => THEME_NAMES[theme] ?? theme,
+  landmarks,
+  bands: ['Kezdő', 'Könnyű', 'Közepes', 'Nehéz', 'Mesteri'],
+
+  clue: (_, clue, scene, people) => `${capital(inReadingOrder(clue).map((s) => clause(s, scene, people)).join(', és '))}.`,
+  victimClue: 'Az áldozat. Kettesben volt egy helyiségben a gyilkossal.',
+  tickClue: (name) => `${person(name)} nyomának kipipálása`,
+
+  rulesTitle: 'Szabályok',
+  rules: [
+    'Minden sorban és minden oszlopban pontosan egy ember van.',
+    'A gyilkos az egyetlen, aki egy helyiségben volt az áldozattal.',
+    '„Mellett”: közvetlenül balra, jobbra, felette vagy alatta, ugyanabban a helyiségben. Ugyanannak a bútornak a másik fele nem számít.',
+    '„Ablak mellett”: abban a mezőben, amelyiknek ablaka van.',
+    '„Egyedül”: senki más nincs a helyiségben, még az áldozat sem.',
+    '„Északabbra”: bármelyik feljebb lévő sorban. Észak felül van.',
+    'Sarok az a mező, amelynek két szomszédos oldalán fal van.',
+  ],
+  openObjects: 'Ezeken lehet valaki',
+  blockedObjects: 'Ezeken nem lehet senki',
+  keys: 'Jobb kattintással kihúzhatsz egy mezőt. A táblán a nyilakkal mozoghatsz, egy betűvel lerakhatod az adott embert, '
+    + 'Shift és egy betű jegyzetet ír, az X kihúz, a Backspace töröl.',
+
+  board: 'Játéktábla. Mozgás a nyilakkal, egy betű lerakja az adott embert, az X kihúzza a mezőt.',
+  cell: (row, col) => `${row}. sor, ${col}. oszlop`,
+  crossedOut: 'kihúzva',
+
+  designConcept: 'Megjelenés',
+  looks: { dollhouse: 'Babaház', stickers: 'Matricafüzet', toybox: 'Játékdoboz' },
+  language: 'Nyelv',
+  toLight: 'Váltás világos módra',
+  toDark: 'Váltás sötét módra',
+  print: 'Nyomtatás',
+  newPuzzle: 'Új rejtvény',
+  cancel: 'Mégse',
+
+  needsGuessing: 'Találgatni is kell',
+  seed: 'Kód',
+  tools: 'Eszközök',
+  crossOut: 'Kihúzás',
+  erase: 'Törlés',
+  notes: 'Jegyzet',
+  history: 'Előzmények',
+  undo: 'Visszavonás',
+  redo: 'Mégis',
+  reset: 'Újrakezdés',
+  resetQuestion: 'Mindent törölsz?',
+  help: 'Segítség',
+  check: 'Ellenőrzés',
+  reveal: 'Megoldás',
+  revealQuestion: 'Feladod?',
+  autoX: 'Sorok és oszlopok automatikus kihúzása',
+
+  mistakes: (n) => `${n} mező hibás.`,
+  noMistakes: 'Eddig minden rendben.',
+  wrongAccusation: 'Ez így nem áll össze. Vagy a tábla, vagy a vád téves.',
+  whoDidIt: 'Mindenki a helyén van. Ki a gyilkos?',
+  caseClosed: 'Az ügy lezárva.',
+  verdict: (murderer, victim, room) =>
+    `A gyilkos ${person(murderer)} volt, aki kettesben maradt ${withName(person(victim))} ${inRoom(room)}.`,
+  solved: 'Megoldva',
+  itWas: (murderer) => `${person(murderer)} volt a gyilkos!`,
+  winDetails: (victim, room, time) =>
+    `Kettesben maradt ${withName(person(victim))} ${inRoom(room)}. Megoldási idő: ${time}.`,
+  lookAtBoard: 'Vissza a táblához',
+
+  failed: 'Nem sikerült rejtvényt készíteni. Próbáld újra!',
+  generating: 'Készül a tökéletes bűntény',
+  difficulty: 'Nehézség',
+  allowGuessing: 'Találgatást igénylő rejtvények is jöhetnek',
+  guessingOn: 'Egyes nehéz rejtvényeknél próbálgatni is kell. Megoldás így is csak egy van.',
+  guessingOff: 'Minden rejtvény megoldható pusztán logikával.',
+  randomSeed: 'Véletlen',
+  seedHint: 'Ugyanaz a kód ugyanazokkal a beállításokkal mindig ugyanazt a rejtvényt adja.',
+  generate: 'Mehet',
+  printIntro: 'A rejtvény üres példánya egy oldalon, fekete-fehérben, kevés tintával.',
+  printSolution: 'A megoldás is kerüljön rá egy második oldalra',
+
+  paper: {
+    openObjects: 'Ezeken lehet valaki',
+    blockedObjects: 'Ezeken nem lehet senki',
+    rating: (band, score) => `${band}, nehézség: ${score}`,
+    murdererWas: 'A gyilkos:',
+    solution: (title) => `Megoldás: ${title}`,
+    answer: (murderer, room) => `A gyilkos ${person(murderer)} volt, ${inRoom(room)}.`,
+    footer: (seed, target, guessing) => `Kód: ${seed} · beállítva: ${target}${guessing ? ' · találgatással' : ''}`,
+  },
+};

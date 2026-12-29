@@ -29,7 +29,8 @@ const SIZES: Record<ObjectKind, [number, number][]> = {
 interface RoomType { name: string; objects: ObjectKind[] }
 interface Theme { name: string; titles: string[]; rooms: RoomType[] }
 
-const THEMES: Theme[] = [
+/** Stored in puzzles in English. Other languages map the names, see src/i18n. */
+export const THEMES: Theme[] = [
   {
     name: 'Country manor',
     titles: ['Murder at the Manor', 'The Last Weekend', 'A Death in the Family', 'The Cold Inheritance'],

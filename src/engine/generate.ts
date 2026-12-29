@@ -23,7 +23,8 @@ const MAX_NODES = 150;
 /** How far off target is fine for the first scene. Grows with every further scene tried. */
 const GOOD_ENOUGH = 2.5;
 
-const NAMES: Record<string, { he: string[]; she: string[] }> = {
+/** Stored in puzzles as they are here. Other languages map them, see src/i18n. */
+export const NAMES: Record<string, { he: string[]; she: string[] }> = {
   A: { he: ['Arthur', 'Albert', 'Angus'], she: ['Agatha', 'Alice', 'Audrey'] },
   B: { he: ['Bernard', 'Boris', 'Basil'], she: ['Beatrice', 'Bella', 'Bridget'] },
   C: { he: ['Conrad', 'Cecil', 'Cedric'], she: ['Clara', 'Celeste', 'Cora'] },

@@ -16,9 +16,10 @@ Other commands: `yarn test`, `yarn typecheck`, `yarn build`.
 ## How it works
 
 - `src/engine/scene.ts` builds rooms and furniture. `generate.ts` places the people, collects every true clue, then keeps swapping clue cards until the puzzle has one solution and is close to the requested difficulty.
-- `clues.ts` defines what every clue means and how it is worded. Adding a clue type starts there.
+- `clues.ts` defines what every clue means. Adding a clue type starts there.
 - `solver.ts` finds all solutions, which is how uniqueness is guaranteed.
 - `rating.ts` solves the puzzle the way a person would and adds up the effort. The technique costs and the `SCALE` table there decide how the 0-100 scale feels, so adjust those if puzzles seem too easy or too hard.
 - `src/ui`, `src/icons`, `src/print` and `src/styles` are the app itself.
+- `src/i18n` has all text, one file per language. Puzzles are stored in English and translated when shown, so switching language works mid-puzzle.
 
 The same seed, difficulty and guessing setting always give the same puzzle, as long as the engine code doesn't change.
