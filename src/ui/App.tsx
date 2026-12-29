@@ -333,9 +333,8 @@ export const App = () => {
   const [game, dispatch] = useGame();
   const [storedPrefs, setPrefs] = useStored<Partial<Preferences>>('cluedoku.preferences.v1', DEFAULTS);
   const prefs: Preferences = { ...DEFAULTS, ...storedPrefs };
-  const [theme, setTheme] = useStored<'light' | 'dark'>('cluedoku.theme', () =>
-    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  const [look, setLook] = useStored<Look>('cluedoku.look', 'dollhouse');
+  const [theme, setTheme] = useStored<'light' | 'dark'>('cluedoku.theme', 'dark');
+  const [look, setLook] = useStored<Look>('cluedoku.look', 'stickers');
   const [language, setLanguage] = useStored<Language>('cluedoku.language', 'en');
   const t = TEXTS[language] ?? TEXTS.en;
   const [seed, setSeed] = useState('');

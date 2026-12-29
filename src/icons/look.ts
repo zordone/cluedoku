@@ -4,5 +4,5 @@ import { createContext, useContext } from 'react';
 export const LOOKS = ['dollhouse', 'stickers', 'toybox'] as const;
 export type Look = (typeof LOOKS)[number];
 
-export const LookContext = createContext<Look>('dollhouse');
+export const LookContext = createContext<Look>('stickers');
 export const useLook = () => useContext(LookContext);
