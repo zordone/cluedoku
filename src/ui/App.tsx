@@ -374,11 +374,12 @@ export const App = () => {
     // First visit: have a puzzle ready without asking anything.
     if (!game) generate({ seed: toCore(''), difficulty: prefs.difficulty, allowGuessing: prefs.allowGuessing });
   }, []);
-  // The address always leads to the puzzle on screen.
+  // A page opened with a seed in its address keeps it up to date. Otherwise the address stays clean.
+  const [seedShown] = useState(() => seedInUrl(location.search) !== '');
   const code = game && codeOf(game.puzzle);
   useEffect(() => {
-    if (code && linked === null) history.replaceState(null, '', `?seed=${encodeURIComponent(code)}`);
-  }, [code, linked]);
+    if (seedShown && code && linked === null) history.replaceState(null, '', `?seed=${encodeURIComponent(code)}`);
+  }, [seedShown, code, linked]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.look = look;
