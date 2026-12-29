@@ -8,7 +8,7 @@ Needs Node and Yarn 4 (through Corepack).
 
 ```sh
 yarn install
-yarn dev        # then open the address it prints
+yarn dev        # then open the address it prints ("Network" is for other devices on your Wi-Fi)
 ```
 
 Other commands: `yarn test`, `yarn typecheck`, `yarn build`.
