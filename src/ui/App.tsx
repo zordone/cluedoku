@@ -331,12 +331,12 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
 
 export const App = () => {
   const [game, dispatch] = useGame();
-  const [storedPrefs, setPrefs] = useStored<Partial<Preferences>>('murdoku.preferences.v1', DEFAULTS);
+  const [storedPrefs, setPrefs] = useStored<Partial<Preferences>>('cluedoku.preferences.v1', DEFAULTS);
   const prefs: Preferences = { ...DEFAULTS, ...storedPrefs };
-  const [theme, setTheme] = useStored<'light' | 'dark'>('murdoku.theme', () =>
+  const [theme, setTheme] = useStored<'light' | 'dark'>('cluedoku.theme', () =>
     (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  const [look, setLook] = useStored<Look>('murdoku.look', 'dollhouse');
-  const [language, setLanguage] = useStored<Language>('murdoku.language', 'en');
+  const [look, setLook] = useStored<Look>('cluedoku.look', 'dollhouse');
+  const [language, setLanguage] = useStored<Language>('cluedoku.language', 'en');
   const t = TEXTS[language] ?? TEXTS.en;
   const [seed, setSeed] = useState('');
   /** What the typed seed stands for. Its settings go before the player's own. */
@@ -390,7 +390,7 @@ export const App = () => {
     <TextContext.Provider value={t}><LookContext.Provider value={look}>
       <div className="app">
         <header className="top">
-          <h1>Murdoku</h1>
+          <h1>Cluedoku</h1>
           <div className="looks" role="group" aria-label={t.designConcept}>
             {LOOKS.map((l) => <button key={l} aria-pressed={look === l} onClick={() => setLook(l)}>{t.looks[l]}</button>)}
           </div>

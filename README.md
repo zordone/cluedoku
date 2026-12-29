@@ -1,26 +1,48 @@
-# Murdoku
+# Cluedoku
 
-Generates murder mystery logic puzzles in the style of Murdoku: a 9×9 scene, eight suspects, one victim, one clue card each, and exactly one solution. Solve them on screen or print them.
+**A murder mystery you solve with logic.** Eight suspects, one victim, and a clue about each of them. Work out where everybody was, and you'll know who did it.
 
-## Run it
+### 🔍 [Play it here](https://zordone.github.io/cluedoku/)
 
-Needs Node and Yarn 4 (through Corepack).
+It's free, there is nothing to install and no sign-up, and you never run out of puzzles. Best on a computer or another large screen.
 
-```sh
-yarn install
-yarn dev        # then open the address it prints ("Network" is for other devices on your Wi-Fi)
-```
+![A half-solved puzzle: the board with the rooms on the left, the clue cards on the right](docs/game.png)
 
-Other commands: `yarn test`, `yarn typecheck`, `yarn build`.
+## The rules
 
-## How it works
+- Every row and every column has exactly one person in it.
+- Every clue is true.
+- The murderer was **alone in a room with the victim**.
 
-- `src/engine/scene.ts` builds rooms and furniture. `generate.ts` places the people, collects every true clue, then keeps swapping clue cards until the puzzle has one solution and is close to the requested difficulty.
-- `clues.ts` defines what every clue means. Adding a clue type starts there.
-- `solver.ts` finds all solutions, which is how uniqueness is guaranteed.
-- `rating.ts` solves the puzzle the way a person would and adds up the effort. The technique costs and the `SCALE` table there decide how the 0-100 scale feels, so adjust those if puzzles seem too easy or too hard.
-- `hints.ts` explains the solution for the Hint dialog, one person at a time: who is easiest to place next, and which facts leave only one cell for them.
-- `src/ui`, `src/icons`, `src/print` and `src/styles` are the app itself.
-- `src/i18n` has all text, one file per language. Puzzles are stored in English and translated when shown, so switching language works mid-puzzle.
+People can be on chairs, sofas, beds and rugs, but not on any other furniture. That's all you need to start. The finer points, like what counts as "beside", are listed below the board.
 
-The seed shown with a puzzle is a 9-character code that also holds the difficulty and the guessing setting (`seed.ts`), so it's all somebody needs to play the same puzzle, as long as the engine code doesn't change.
+## How to play
+
+1. **Place somebody.** Pick a person, then click the cell where they were.
+2. **Rule things out.** Right-click a cell to cross it out, or use **Notes** to remember who could be there. The check mark next to a placed person crosses out the rest of their row and column.
+3. **Name the murderer.** Once all nine people are on the board, choose who did it.
+
+The clock only starts with your first click on the board, so take your time reading the clues.
+
+## Stuck?
+
+**Check** tells you if something is wrong. **Hint** shows who you can place next, and explains why, step by step.
+
+![A hint: the red cell has just been ruled out, so only the green one is left, with the reasons under "How do we know?"](docs/hint.png)
+
+## Make it yours
+
+- **Easy or fiendish:** choose any difficulty from 0 to 100. Every puzzle has exactly one solution, and you never have to guess unless you allow it.
+- **Challenge a friend:** **Share** gives you a link to the very same puzzle.
+- **Pen and paper:** **Print** puts the puzzle on a single page that's light on ink. The solution is optional.
+- **Three looks:** Dollhouse, Sticker book and Toy box, each in light and dark.
+- **English and Hungarian:** switch any time, even in the middle of a puzzle.
+
+Your game is saved in your browser, so you can close the page and carry on later.
+
+| Case closed | On paper |
+| :---: | :---: |
+| <img src="docs/solved.png" alt="The message after solving a puzzle: who did it, your time, the difficulty and the seed" width="560"> | <img src="docs/print.png" alt="A printed puzzle" width="240"> |
+
+
+Inspired by the Murdoku puzzles, but not affiliated with them. Curious how it works, or want to run it yourself? See the [technical notes](docs/technical.md).

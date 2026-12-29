@@ -1,7 +1,12 @@
 {
-  "name": "murdoku",
+  "name": "cluedoku",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Murder mystery logic puzzles",
+  "license": "MIT",
+  "author": "Csaba Hellinger",
+  "homepage": "https://zordone.github.io/cluedoku/",
+  "repository": "github:zordone/cluedoku",
   "type": "module",
   "packageManager": "yarn@4.19.0",
   "scripts": {

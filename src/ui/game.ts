@@ -155,7 +155,7 @@ export const useStored = <T,>(key: string, initial: T | (() => T)) => {
   return [value, setValue] as const;
 };
 
-const GAME_KEY = 'murdoku.game.v1';
+const GAME_KEY = 'cluedoku.game.v1';
 
 export const useGame = () => {
   const [game, dispatch] = useReducer(reduce, null, (): Game | null => {

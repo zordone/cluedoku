@@ -205,9 +205,10 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor:
 /* Everything needed to compare results is on here, so it has to stay readable in a screenshot. */
 .win .dialog-body > :not(.confetti) { position: relative; }
 .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; width: 100%; }
-.stats > div { flex: 1 1 100px; padding: 10px 12px; border-radius: var(--radius); background: var(--bg); }
+.stats > div { flex: 1 1 auto; padding: 10px 12px; border-radius: var(--radius); background: var(--bg); }
 .stats dt { color: var(--soft-ink); font-size: 14px; }
 .stats dd { margin: 0; font: var(--title-weight) 24px/1.25 var(--font-title); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stats code { font-size: 20px; }
 .stats small { display: block; font: 600 14px/1.3 var(--font); }
 .same { color: var(--soft-ink); font-size: 14px; }
 .win .dialog-body { justify-items: center; text-align: center; padding: 32px 24px; position: relative; }

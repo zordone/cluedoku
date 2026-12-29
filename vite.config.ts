@@ -11,6 +11,8 @@ const lanHost = (): string => {
 };
 
 export default defineConfig(({ command }) => ({
+  // Relative, because GitHub Pages serves the app from a subfolder.
+  base: './',
   plugins: [react()],
   worker: { format: 'es' },
   define: { __LAN_HOST__: JSON.stringify(command === 'serve' ? lanHost() : '') },

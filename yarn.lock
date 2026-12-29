@@ -436,6 +436,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"cluedoku@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "cluedoku@workspace:."
+  dependencies:
+    "@fontsource-variable/baloo-2": "npm:^6.0.1"
+    "@fontsource-variable/nunito": "npm:^6.0.1"
+    "@fontsource-variable/quicksand": "npm:^6.0.1"
+    "@types/react": "npm:^19.3.4"
+    "@types/react-dom": "npm:^19.3.0"
+    "@vitejs/plugin-react": "npm:^6.4.0"
+    react: "npm:^19.3.1"
+    react-dom: "npm:^19.3.1"
+    typescript: "npm:^7.1.2"
+    vite: "npm:^8.4.6"
+    vitest: "npm:^5.1.2"
+  languageName: unknown
+  linkType: soft
+
 "csstype@npm:^3.2.2":
   version: 3.2.4
   resolution: "csstype@npm:3.2.4"
@@ -660,24 +678,6 @@ __metadata:
   checksum: 10c0/7c43a8fdd2c94741d97819e4b314b0062b797e232fffa0b899125609f56e969c6644980ad086838f581f2bafa7b87b601dac92978b1f78513febf782de5effe5
   languageName: node
   linkType: hard
-
-"murdoku@workspace:.":
-  version: 0.0.0-use.local
-  resolution: "murdoku@workspace:."
-  dependencies:
-    "@fontsource-variable/baloo-2": "npm:^6.0.1"
-    "@fontsource-variable/nunito": "npm:^6.0.1"
-    "@fontsource-variable/quicksand": "npm:^6.0.1"
-    "@types/react": "npm:^19.3.4"
-    "@types/react-dom": "npm:^19.3.0"
-    "@vitejs/plugin-react": "npm:^6.4.0"
-    react: "npm:^19.3.1"
-    react-dom: "npm:^19.3.1"
-    typescript: "npm:^7.1.2"
-    vite: "npm:^8.4.6"
-    vitest: "npm:^5.1.2"
-  languageName: unknown
-  linkType: soft
 
 "nanoid@npm:^3.3.20":
   version: 3.3.20
