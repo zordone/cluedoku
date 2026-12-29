@@ -1,4 +1,4 @@
-import type { Axis, Reason, Said } from '../engine/hints';
+import type { Axis, Reason, Said, Why } from '../engine/hints';
 import { type Direction, type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement } from '../engine/types';
 import type { Text } from './en';
 import { inReadingOrder } from './order';
@@ -192,14 +192,35 @@ const clueText = (clue: readonly Statement[], scene: Scene, people: readonly Per
   `${capital(inReadingOrder(clue).map((s) => clause(s, scene, people)).join(', és '))}.`;
 const victimClue = 'Az áldozat. Kettesben volt egy helyiségben a gyilkossal.';
 
-const list = (items: string[]): string =>
-  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} és ${items[items.length - 1]}`;
+const list = (items: string[], word = 'és'): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${word} ${items[items.length - 1]}`;
 /** "a 3. és az 5. sorban" */
-const inLines = (axis: Axis, lines: number[]): string =>
-  `${list(lines.map((l) => nth(l + 1)))} ${axis === 'row' ? 'sorban' : 'oszlopban'}`;
+const inLines = (axis: Axis, lines: number[], word?: string): string =>
+  `${list(lines.map((l) => nth(l + 1)), word)} ${axis === 'row' ? 'sorban' : 'oszlopban'}`;
 const cellName = (c: number): string => `${Math.floor(c / 9) + 1}. sor, ${(c % 9) + 1}. oszlop`;
 
-const hint = (r: Reason, { scene, people }: Puzzle): string => {
+const FURTHEST: Record<Direction, string> = {
+  north: 'legészakabbra', south: 'legdélebbre', east: 'legkeletebbre', west: 'legnyugatabbra',
+};
+const OPPOSITE: Record<Direction, Direction> = { north: 'south', south: 'north', east: 'west', west: 'east' };
+
+/** Why some cells for x don't go with any cell for y. */
+const whyText = (w: Why, x: string, y: string, { scene, people }: Puzzle): string => {
+  const either = (axis: Axis, lines: number[]) => inLines(axis, lines, 'vagy');
+  switch (w.type) {
+    case 'offBoard': return `Ha ${x} ${either(w.axis, w.mine)} lenne, ${y} már nem férne a táblára.`;
+    case 'filled': return `Ha ${x} ${either(w.axis, w.mine)} lenne, akkor ${y} ${either(w.axis, w.theirs)} lenne, de ott már ${list(w.by.map((p) => person(people[p].name)))} van.`;
+    case 'cannot': return `Ha ${x} ${either(w.axis, w.mine)} lenne, akkor ${y} ${either(w.axis, w.theirs)} lenne, de ott nem lehet.`;
+    case 'limit': return `${y} ${FURTHEST[w.dir]} ${inLines(w.dir === 'north' || w.dir === 'south' ? 'row' : 'col', [w.line])} lehet, tehát ${x} csak ennél ${FURTHER[OPPOSITE[w.dir]]} lehet.`;
+    case 'notInRooms': return `${y} nem lehet ${list(w.rooms.map((r) => inRoom(scene.rooms[r].name)), 'vagy')}, tehát ${x} sem lehet ott.`;
+    case 'inRoom': return `${y} biztosan ${inRoom(scene.rooms[w.room].name)} van, tehát ${x} nem lehet ott.`;
+    case 'sameLine': return w.cells.length > 2 ? `Néhány mező azért esik ki, mert ha ${x} ott lenne, ${y} már csak ugyanabban a sorban vagy oszlopban lehetne.`
+      : `Ha ${x} itt lenne: ${list(w.cells.map(cellName), 'vagy')}, akkor ${y} már csak ugyanabban a sorban vagy oszlopban lehetne.`;
+  }
+};
+
+const hint = (r: Reason, puzzle: Puzzle): string => {
+  const { scene, people } = puzzle;
   const name = (p: PersonId) => person(people[p].name);
   const names = (who: PersonId[]) => list(who.map(name));
   const said = (p: PersonId, clue: Said) =>
@@ -208,7 +229,7 @@ const hint = (r: Reason, { scene, people }: Puzzle): string => {
   switch (r.type) {
     case 'clue':
     case 'onlyOne': return said(r.p, r.clue);
-    case 'pair': return `${said(r.p, r.clue)}${r.placed ? '' : ` Bárhol volt is pontosan ${name(r.other)}, ennek igaznak kell lennie.`}`;
+    case 'pair': return [said(r.p, r.clue), ...r.why.map((w) => whyText(w, name(r.about), name(r.other), puzzle))].join(' ');
     case 'taken': return r.who.length > 1 ? `${names(r.who)} már a helyükön vannak, a soraik és az oszlopaik tehát foglaltak.`
       : `${names(r.who)} már a helyén van, a sora és az oszlopa tehát foglalt.`;
     case 'sure': return `${name(r.p)} már csak itt lehet: ${cellName(r.cell)}. Abban a sorban és oszlopban tehát senki más nem lehet.`;

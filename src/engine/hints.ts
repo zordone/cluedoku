@@ -1,6 +1,6 @@
 import { type Geometry, type Prim, VICTIM_RULE, buildGeometry, compile } from './clues';
 import { CELLS, type Cell, N, colOf, has, rowOf } from './grid';
-import { PEOPLE, type PersonId, type Puzzle, type Statement } from './types';
+import { type Direction, PEOPLE, type PersonId, type Puzzle, type Statement } from './types';
 
 /** Rows or columns. */
 export type Axis = 'row' | 'col';
@@ -13,8 +13,8 @@ export type Reason =
   | { type: 'onlyOne'; p: PersonId; clue: Said }
   /** These people are on the board already, so their rows and columns are taken. */
   | { type: 'taken'; who: PersonId[] }
-  /** p's clue links two people. No cell for `other` goes with the cells that are ruled out. */
-  | { type: 'pair'; p: PersonId; clue: Said; other: PersonId; placed: boolean }
+  /** p's clue links two people, `about` and `other`. If `other` is on the board, that says it all. If not, `why` tells what is wrong with the cells. */
+  | { type: 'pair'; p: PersonId; clue: Said; about: PersonId; other: PersonId; placed: boolean; why: Why[] }
   /** Only one cell is left for p, so nobody else is in that row or column. */
   | { type: 'sure'; p: PersonId; cell: Cell }
   /** p is certainly in this line, so nobody else is. */
@@ -43,6 +43,18 @@ export type Reason =
   | { type: 'try'; p: PersonId; cell: Cell };
 
 export type Said = Statement | null;
+/** Why no cell for `other` goes with some cells for `about`. Being in one of the lines `mine` puts `other` in the matching one of `theirs`. */
+export type Why =
+  | { type: 'offBoard'; axis: Axis; mine: number[] }
+  /** The people `by` are on the board, in these lines. */
+  | { type: 'filled'; axis: Axis; mine: number[]; theirs: number[]; by: PersonId[] }
+  | { type: 'cannot'; axis: Axis; mine: number[]; theirs: number[] }
+  /** `other` can't be further in this direction than this line, and `about` has to be on the opposite side of them. */
+  | { type: 'limit'; dir: Direction; line: number }
+  | { type: 'notInRooms'; rooms: number[] }
+  | { type: 'inRoom'; room: number }
+  /** Whatever is left for `other` is in the same row or column as the cell. */
+  | { type: 'sameLine'; cells: Cell[] };
 export type Clash = { type: 'nowhere'; p: PersonId } | { type: 'emptyLine'; axis: Axis; line: number };
 
 /** Something that rules out cells for one person. */
@@ -90,7 +102,8 @@ const TRIPLES = subsets(LINES, 3);
 const cellsFor = (s: State, p: PersonId): Cell[] => ALL_CELLS.filter((c) => s.can[p * CELLS + c]);
 const spots = (people: PersonId[], cells: Cell[]): Spot[] => people.flatMap((p) => cells.map((c): Spot => [p, c]));
 
-const keyOf = (about: PersonId, reason: Reason): string => `${about} ${JSON.stringify(reason)}`;
+/** Leaves out `why`, which depends on what else is known. */
+const keyOf = (about: PersonId, reason: Reason): string => `${about} ${JSON.stringify(reason, (key, x) => (key === 'why' ? undefined : x))}`;
 
 /** Log what a deduction newly rules out, separately for each person. `because` are the ruled out spots it relies on. */
 const deduce = (s: State, reason: Reason, out: Spot[], because: Spot[]): boolean => {
@@ -211,16 +224,75 @@ const groupDeduction = (s: State, sets: number[][]): boolean => {
   return false;
 };
 
+const OPPOSITE: Record<Direction, Direction> = { north: 'south', south: 'north', east: 'west', west: 'east' };
+
+/** What is wrong with the cells `gone` for one person of a clue, and the cells where `other` can't be according to that. */
+const explain = (s: State, g: Geometry, clue: Extract<Clue, { t: 'pair' }>, other: PersonId, gone: Cell[]): { why: Why[]; ruledOut: Cell[] } => {
+  const { said } = clue;
+  const theirs = cellsFor(s, other);
+  const roomOf = (c: Cell) => g.scene.roomOf[c];
+  const why: Why[] = [];
+  let ruledOut: Cell[] = [];
+  /** Cells that nothing below explains. */
+  let rest = gone;
+
+  if (said?.type === 'exactDirection' || said?.type === 'direction') {
+    const axis: Axis = said.dir === 'north' || said.dir === 'south' ? 'row' : 'col';
+    // Which way `other` is from here.
+    const dir = other === clue.p ? said.dir : OPPOSITE[said.dir];
+    const sign = dir === 'south' || dir === 'east' ? 1 : -1;
+    const mine = LINES.filter((l) => gone.some((c) => lineOf(axis, c) === l));
+    if (said.type === 'exactDirection') {
+      const groups = { offBoard: [] as number[], filled: [] as number[], cannot: [] as number[] };
+      const to = (l: number) => l + sign * said.distance;
+      const placedIn = (l: number) => ALL_PEOPLE.filter((q) => s.at[q] !== null && lineOf(axis, s.at[q]) === l);
+      for (const l of mine) {
+        if (!LINES.includes(to(l))) groups.offBoard.push(l);
+        else if (placedIn(to(l)).length) groups.filled.push(l);
+        else if (!theirs.some((d) => lineOf(axis, d) === to(l))) groups.cannot.push(l);
+      }
+      const { offBoard, filled, cannot } = groups;
+      if (offBoard.length) why.push({ type: 'offBoard', axis, mine: offBoard });
+      if (filled.length) why.push({ type: 'filled', axis, mine: filled, theirs: filled.map(to), by: filled.flatMap((l) => placedIn(to(l))) });
+      if (cannot.length) why.push({ type: 'cannot', axis, mine: cannot, theirs: cannot.map(to) });
+      rest = gone.filter((c) => !Object.values(groups).flat().includes(lineOf(axis, c)));
+      ruledOut = [...filled, ...cannot].flatMap((l) => LINE_CELLS[axis][to(l)]);
+    } else {
+      const isBeyond = (l: number, from: number) => (l - from) * sign > 0;
+      const impossible = mine.filter((l) => !theirs.some((d) => isBeyond(lineOf(axis, d), l)));
+      if (impossible.length) {
+        const line = sign > 0 ? Math.min(...impossible) : Math.max(...impossible);
+        why.push({ type: 'limit', dir, line });
+        rest = gone.filter((c) => !impossible.includes(lineOf(axis, c)));
+        ruledOut = ALL_CELLS.filter((d) => isBeyond(lineOf(axis, d), line));
+      }
+    }
+  } else {
+    const rooms = [...new Set(gone.map(roomOf))].sort((a, b) => a - b);
+    const together = said?.type !== 'notSameRoom';
+    const impossible = rooms.filter((r) => (together ? !theirs.some((d) => roomOf(d) === r) : theirs.every((d) => roomOf(d) === r)));
+    if (impossible.length) {
+      why.push(together ? { type: 'notInRooms', rooms: impossible } : { type: 'inRoom', room: impossible[0] });
+      rest = gone.filter((c) => !impossible.includes(roomOf(c)));
+      ruledOut = ALL_CELLS.filter((d) => impossible.includes(roomOf(d)) === together);
+    }
+  }
+  if (rest.length) why.push({ type: 'sameLine', cells: rest });
+  return { why, ruledOut };
+};
+
 /** Clues about two people, one of whom is on the board or not. */
-const pairDeduction = (s: State, clues: Clue[], placed: boolean): boolean => {
+const pairDeduction = (s: State, g: Geometry, clues: Clue[], placed: boolean): boolean => {
   for (const clue of clues) {
     if (clue.t !== 'pair') continue;
     for (const [x, other, match] of [[clue.p, clue.q, clue.fwd], [clue.q, clue.p, clue.back]] as const) {
       if ((s.at[other] !== null) !== placed) continue;
       const theirs = cellsFor(s, other);
       const gone = cellsFor(s, x).filter((c) => !theirs.some((d) => has(match[c], d)));
-      if (deduce(s, { type: 'pair', p: clue.p, clue: clue.said, other, placed }, spots([x], gone),
-        spots([other], ALL_CELLS.filter((d) => gone.some((c) => has(match[c], d)))))) return true;
+      if (!gone.length) continue;
+      const { why, ruledOut } = placed ? { why: [], ruledOut: [] } : explain(s, g, clue, other, gone);
+      if (deduce(s, { type: 'pair', p: clue.p, clue: clue.said, about: x, other, placed, why }, spots([x], gone),
+        spots([other], ALL_CELLS.filter((d) => ruledOut.includes(d) || gone.some((c) => has(match[c], d)))))) return true;
     }
   }
   return false;
@@ -245,7 +317,7 @@ const advance = (s: State, g: Geometry, clues: Clue[]): boolean => {
     if (clue.t === 'others' && deduce(s, { type: 'onlyOne', p: clue.p, clue: clue.said },
       spots(othersThan(clue.p), ALL_CELLS.filter((c) => has(clue.mask, c))), [])) return true;
   }
-  if (pairDeduction(s, clues, true)) return true;
+  if (pairDeduction(s, g, clues, true)) return true;
   for (const p of ALL_PEOPLE) {
     const cells = cellsFor(s, p);
     if (cells.length === 1 && deduce(s, { type: 'sure', p, cell: cells[0] }, spots(othersThan(p), sameLines(cells[0])), spots([p], ALL_CELLS))) return true;
@@ -265,7 +337,7 @@ const advance = (s: State, g: Geometry, clues: Clue[]): boolean => {
         spots(ALL_PEOPLE.filter((q) => q !== who[0]), LINE_CELLS[axis][line]))) return true;
     }
   }
-  if (pairDeduction(s, clues, false)) return true;
+  if (pairDeduction(s, g, clues, false)) return true;
   return roomDeduction(s, g, clues) || groupDeduction(s, PAIRS) || groupDeduction(s, TRIPLES);
 };
 

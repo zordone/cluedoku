@@ -3,7 +3,7 @@ import { TEXTS } from '../i18n';
 import { type Prim, allPrims, buildGeometry, holds } from './clues';
 import { type Cell, CELLS, colOf, has, rowOf } from './grid';
 import { generatePuzzle } from './generate';
-import { type Finding, placeNext } from './hints';
+import { type Axis, type Finding, type Reason, placeNext } from './hints';
 import { buildProblem, solve } from './solver';
 import { PEOPLE, type Puzzle, VICTIM } from './types';
 
@@ -71,6 +71,57 @@ export const checkBatch = (difficulty: number, allowGuessing: boolean, count: nu
   }
 };
 
+/** Every cell a clue about two people rules out has a reason, and that follows from who is placed and what was shown about the other person. */
+const checkWhy = (r: Extract<Reason, { type: 'pair' }>, gone: Cell[], at: (Cell | null)[], theirs: Cell[], { scene }: Puzzle): void => {
+  const line = (axis: Axis, c: Cell) => (axis === 'row' ? rowOf(c) : colOf(c));
+  const explained = new Set<Cell>();
+  const explain = (test: (c: Cell) => boolean) => gone.filter(test).forEach((c) => explained.add(c));
+  const { clue } = r;
+  if (clue?.type === 'exactDirection' || clue?.type === 'direction') {
+    const axis = clue.dir === 'north' || clue.dir === 'south' ? 'row' : 'col';
+    // Where `other` is, seen from `about`.
+    const sign = (clue.dir === 'north' || clue.dir === 'west' ? 1 : -1) * (r.about === r.p ? 1 : -1);
+    for (const w of r.why) {
+      if (w.type === 'offBoard') {
+        expect(w.axis).toBe(axis);
+        for (const l of w.mine) expect([-1, 9]).toContain(Math.min(9, Math.max(-1, l + sign * (clue as { distance: number }).distance)));
+        explain((c) => w.mine.includes(line(axis, c)));
+      } else if (w.type === 'filled' || w.type === 'cannot') {
+        expect(w.axis).toBe(axis);
+        expect(w.theirs).toEqual(w.mine.map((l) => l + sign * (clue as { distance: number }).distance));
+        if (w.type === 'filled') expect(w.by.map((q) => line(axis, at[q]!))).toEqual(w.theirs);
+        else expect(theirs.filter((d) => w.theirs.includes(line(axis, d)))).toEqual([]);
+        explain((c) => w.mine.includes(line(axis, c)));
+      } else if (w.type === 'limit') {
+        expect(theirs.filter((d) => (line(axis, d) - w.line) * sign > 0)).toEqual([]);
+        explain((c) => (w.line - line(axis, c)) * sign <= 0);
+      }
+    }
+  }
+  for (const w of r.why) {
+    if (w.type === 'notInRooms') {
+      expect(theirs.filter((d) => w.rooms.includes(scene.roomOf[d]))).toEqual([]);
+      explain((c) => w.rooms.includes(scene.roomOf[c]));
+    } else if (w.type === 'inRoom') {
+      expect(theirs.every((d) => scene.roomOf[d] === w.room)).toBe(true);
+      explain((c) => scene.roomOf[c] === w.room);
+    } else if (w.type === 'sameLine') {
+      const fits = (c: Cell, d: Cell) => {
+        if (!clue || !('who' in clue)) return false;
+        if (clue.type === 'direction' || clue.type === 'exactDirection') {
+          const axis = clue.dir === 'north' || clue.dir === 'south' ? 'row' : 'col';
+          const by = (line(axis, d) - line(axis, c)) * (clue.dir === 'north' || clue.dir === 'west' ? 1 : -1) * (r.about === r.p ? 1 : -1);
+          return clue.type === 'direction' ? by > 0 : by === clue.distance;
+        }
+        return (scene.roomOf[c] === scene.roomOf[d]) === (clue.type !== 'notSameRoom');
+      };
+      for (const c of w.cells) for (const d of theirs.filter((x) => fits(c, x))) expect(rowOf(c) === rowOf(d) || colOf(c) === colOf(d)).toBe(true);
+      explain((c) => w.cells.includes(c));
+    }
+  }
+  expect([...explained].sort((a, b) => a - b)).toEqual([...gone].sort((a, b) => a - b));
+};
+
 /** Follow the hints from an empty board to the solution. */
 export const checkHints = (puzzle: Puzzle): void => {
   const free = Array.from({ length: CELLS }, (_, c) => c).filter((c) => has(buildGeometry(puzzle.scene).free, c));
@@ -87,6 +138,8 @@ export const checkHints = (puzzle: Puzzle): void => {
       expect(gone.length).toBeGreaterThan(0);
       expect(open).toContain(puzzle.solution[about]);
       left.set(about, open);
+      const [r] = reasons;
+      if (reasons.length === 1 && r.type === 'pair' && !r.placed) checkWhy(r, gone, at, left.get(r.other) ?? free, puzzle);
       for (const text of Object.values(TEXTS)) {
         for (const r of reasons) {
           for (const x of [r, ...r.type === 'whatIf' ? r.then : []]) expect(text.hintText(x, puzzle)).not.toMatch(/undefined|NaN|\[object/);

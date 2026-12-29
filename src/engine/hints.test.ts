@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { generatePuzzle } from './generate';
+import { en } from '../i18n/en';
+import { hu } from '../i18n/hu';
 import type { Cell } from './grid';
 import { placeNext } from './hints';
 import { checkHints } from './testing';
@@ -24,4 +26,17 @@ test('two conditions in one clue are two steps, each about its own cells', () =>
     }
   }
   expect(seen).toBeGreaterThan(0);
+});
+
+test('a clue about somebody who is not placed says what is wrong with the red cells', () => {
+  const puzzle = generatePuzzle({ seed: 'w4q03b', difficulty: 0, allowGuessing: false });
+  const at = puzzle.solution.map((c, p) => ('BDGH'.includes(puzzle.people[p].initial) ? c : null));
+  const { person, steps } = placeNext(puzzle, at);
+  expect(puzzle.people[person].name).toBe('Cecil');
+  const { reasons, gone } = steps[steps.length - 1];
+  expect(gone).toEqual([64, 66]);
+  expect(reasons.map((r) => en.hintText(r, puzzle)))
+    .toEqual(['Cecil was exactly 1 row south of Victoria. Cecil in row 8 would put Victoria in row 7, but Gloria is already there.']);
+  expect(reasons.map((r) => hu.hintText(r, puzzle)))
+    .toEqual(['Cirill: „Pontosan 1 sorral délre volt Viktóriától.” Ha Cirill a 8. sorban lenne, akkor Viktória a 7. sorban lenne, de ott már Gizella van.']);
 });

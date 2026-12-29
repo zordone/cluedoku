@@ -1,4 +1,4 @@
-import type { Axis, Reason, Said } from '../engine/hints';
+import type { Axis, Reason, Said, Why } from '../engine/hints';
 import { type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement } from '../engine/types';
 import { inReadingOrder } from './order';
 
@@ -43,21 +43,39 @@ const clueText = (p: PersonId, clue: readonly Statement[], scene: Scene, people:
   `${people[p].pronoun === 'he' ? 'He' : 'She'} was ${inReadingOrder(clue).map((s) => phrase(s, scene, people)).join(', and ')}.`;
 const victimClue = 'The victim. Alone in a room with the murderer.';
 
-const list = (items: (string | number)[]): string =>
-  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+const list = (items: (string | number)[], word = 'and'): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${word} ${items[items.length - 1]}`;
 const lineName = (axis: Axis, lines: number[]): string =>
   `${axis === 'row' ? 'row' : 'column'}${lines.length > 1 ? 's' : ''} ${list(lines.map((l) => l + 1))}`;
 const cellName = (c: number): string => `row ${Math.floor(c / 9) + 1}, column ${(c % 9) + 1}`;
 
+const OPPOSITE = { north: 'south', south: 'north', east: 'west', west: 'east' };
+
+/** Why some cells for x don't go with any cell for y. */
+const whyText = (w: Why, x: string, y: string, { scene, people }: Puzzle): string => {
+  const either = (axis: Axis, lines: number[]) => `${axis === 'row' ? 'row' : 'column'} ${list(lines.map((l) => l + 1), 'or')}`;
+  switch (w.type) {
+    case 'offBoard': return `${x} in ${either(w.axis, w.mine)} would put ${y} outside the board.`;
+    case 'filled': return `${x} in ${either(w.axis, w.mine)} would put ${y} in ${either(w.axis, w.theirs)}, but ${list(w.by.map((p) => people[p].name))} ${w.by.length > 1 ? 'are' : 'is'} already there.`;
+    case 'cannot': return `${x} in ${either(w.axis, w.mine)} would put ${y} in ${either(w.axis, w.theirs)}, but ${y} can't be there.`;
+    case 'limit': return `${y} can't be further ${w.dir} than ${lineName(w.dir === 'north' || w.dir === 'south' ? 'row' : 'col', [w.line])}, so ${x} has to be further ${OPPOSITE[w.dir]} than that.`;
+    case 'notInRooms': return `${y} can't be ${list(w.rooms.map((r) => inRoom(scene.rooms[r].name)), 'or')}, so ${x} can't be there either.`;
+    case 'inRoom': return `${y} is certainly ${inRoom(scene.rooms[w.room].name)}, so ${x} can't be there.`;
+    case 'sameLine': return w.cells.length > 2 ? `Some cells don't work because every cell left that would fit ${y} is in the same row or column.`
+      : `With ${x} in ${list(w.cells.map(cellName), 'or')}, every cell left that would fit ${y} is in that same row or column.`;
+  }
+};
+
 /** One reason in the solution. */
-const hint = (r: Reason, { scene, people }: Puzzle): string => {
+const hint = (r: Reason, puzzle: Puzzle): string => {
+  const { scene, people } = puzzle;
   const name = (p: PersonId) => people[p].name;
   const said = (p: PersonId, clue: Said) => `${name(p)} was ${clue ? phrase(clue, scene, people) : 'alone in a room with the murderer'}`;
   const room = (i: number) => inRoom(scene.rooms[i].name);
   switch (r.type) {
     case 'clue':
     case 'onlyOne': return `${said(r.p, r.clue)}.`;
-    case 'pair': return `${said(r.p, r.clue)}${r.placed ? '' : `, wherever ${name(r.other)} was`}.`;
+    case 'pair': return [`${said(r.p, r.clue)}.`, ...r.why.map((w) => whyText(w, name(r.about), name(r.other), puzzle))].join(' ');
     case 'taken': return `${list(r.who.map(name))} ${r.who.length > 1 ? 'are placed, so their rows and columns are' : 'is placed, so that row and column are'} taken.`;
     case 'sure': return `The only cell left for ${name(r.p)} is ${cellName(r.cell)}, so nobody else can be in that row or column.`;
     case 'line': return `${name(r.p)} is certainly in ${lineName(r.axis, [r.line])}, so nobody else can be there.`;
