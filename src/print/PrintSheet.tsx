@@ -21,13 +21,12 @@ export const PrintSheet = ({ puzzle, withSolution }: { puzzle: Puzzle; withSolut
   const t = useText();
   const { scene, people, clues, solution, murderer, rating, seed } = puzzle;
   const objects = objectsIn(scene);
-  const footer = t.paper.footer(seed, puzzle.target, puzzle.allowGuessing);
   return (
     <div className="print-root">
       <section className="p-page">
         <header>
           <h1>{t.title(scene.title)}</h1>
-          <p>{t.theme(scene.theme)} · {t.bands[bandOf(rating.score)]}: {rating.score}</p>
+          <p>{t.bands[bandOf(rating.score)]}: {rating.score}{rating.needsGuessing && ` · ${t.needsGuessing}`} · {t.seed}: {seed}</p>
         </header>
         <div className="p-top">
           <svg className="p-board" viewBox={BOARD_VIEW}><LineNumbers /><SceneLayer scene={scene} /><RoomNames scene={scene} /></svg>
@@ -47,7 +46,6 @@ export const PrintSheet = ({ puzzle, withSolution }: { puzzle: Puzzle; withSolut
           <li className="p-answer"><p><b>{t.paper.murdererWas}</b></p></li>
         </ol>
         <ul className="p-rules">{t.rules.map((r) => <li key={r}>{r}</li>)}</ul>
-        <footer>{footer}</footer>
       </section>
       {withSolution && (
         <section className="p-page p-solution">
@@ -63,7 +61,6 @@ export const PrintSheet = ({ puzzle, withSolution }: { puzzle: Puzzle; withSolut
               <text key={p} className="p-letter" x={colOf(c) * 100 + 50} y={rowOf(c) * 100 + 73} textAnchor="middle">{people[p].initial}</text>
             ))}
           </svg>
-          <footer>{footer}</footer>
         </section>
       )}
     </div>

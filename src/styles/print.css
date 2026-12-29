@@ -23,7 +23,6 @@
   .p-clues b { display: block; font-size: 10.5pt; }
   .p-answer { border-bottom: .3mm solid #000; }
   .p-rules { columns: 2; column-gap: 8mm; font-size: 7.5pt; line-height: 1.25; list-style: disc; padding-left: 4mm; margin-top: auto; }
-  .p-page footer { font-size: 7.5pt; color: #555; }
   .p-solution .p-board { align-self: center; }
   .p-letter { font: 800 66px 'Nunito Variable', sans-serif; }
 
@@ -37,10 +36,10 @@
   .print-root .obj { stroke: #777; stroke-width: 2.5; }
   .print-root .obj :is(.a, .b, .c, .book1, .book2, .pillow) { fill: #fff; }
   .print-root .obj :is(.line, .spokes, .ring) { stroke: #777; stroke-width: 2.5; }
-  /* People can stand here, so keep the middle of the cell free for pencil marks. */
-  .print-root .p-board .obj-chair .obj-in { transform: translate(56px, 54px) scale(.42); }
-  .print-root .p-board .obj-chair { stroke-width: 5; }
-  .print-root .p-board :is(.obj-sofa, .obj-bed, .obj-rug) { stroke: #aaa; }
+  /* People can be on these, so they are lighter: pencil marks go on top. */
+  .print-root .p-board :is(.obj-chair, .obj-sofa, .obj-bed, .obj-rug, .obj-bed .line) { stroke: #aaa; }
+  /* Two cells wide, so half the scale of the others in the list. */
+  .print-root .p-objects :is(.obj-sofa, .obj-bed, .obj-piano, .obj-bed .line) { stroke-width: 5; }
   .print-root .p-board .obj-rug .b { display: none; }
   .print-root .p-board .obj-rug .ring { stroke: #bbb; stroke-dasharray: 6 6; }
   .print-root .avatar { stroke: #000; stroke-width: 2.5; }

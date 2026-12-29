@@ -3,7 +3,7 @@ import { NAMES as ENGLISH_NAMES } from '../engine/generate';
 import { THEMES } from '../engine/scene';
 import type { Person, Scene, Statement } from '../engine/types';
 import { en } from './en';
-import { NAMES, ROOMS, THEME_NAMES, TITLES, fromName, hu, withName } from './hu';
+import { NAMES, ROOMS, TITLES, fromName, hu, withName } from './hu';
 
 describe('everything the generator can produce is translated', () => {
   test('names, with the same initial', () => {
@@ -16,9 +16,8 @@ describe('everything the generator can produce is translated', () => {
     }
     expect(new Set(Object.values(NAMES)).size).toBe(Object.keys(NAMES).length);
   });
-  test('themes, titles and rooms', () => {
+  test('titles and rooms', () => {
     for (const theme of THEMES) {
-      expect(THEME_NAMES[theme.name], theme.name).toBeDefined();
       for (const title of theme.titles) expect(TITLES[title], title).toBeDefined();
       expect(new Set(theme.titles).size).toBe(20);
       for (const room of theme.rooms) expect(ROOMS[room.name], room.name).toBeDefined();

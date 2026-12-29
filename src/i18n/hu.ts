@@ -110,10 +110,6 @@ export const TITLES: Record<string, string> = {
   'Postcard from a Killer': 'Képeslap a gyilkostól',
 };
 
-export const THEME_NAMES: Record<string, string> = {
-  'Country manor': 'Vidéki udvarház', Office: 'Iroda', 'Seaside hotel': 'Tengerparti szálloda',
-};
-
 const landmarks: Record<Landmark, string> = {
   chair: 'szék', sofa: 'kanapé', bed: 'ágy', rug: 'szőnyeg', table: 'asztal', bookshelf: 'könyvespolc',
   plant: 'növény', tv: 'tévé', lamp: 'lámpa', stove: 'tűzhely', sink: 'mosogató', piano: 'zongora',
@@ -259,7 +255,6 @@ export const hu: Text = {
   person,
   room: (name) => ROOMS[name]?.[0] ?? name,
   title: (title) => TITLES[title] ?? title,
-  theme: (theme) => THEME_NAMES[theme] ?? theme,
   landmarks,
   bands: ['Kezdő', 'Könnyű', 'Közepes', 'Nehéz', 'Mesteri'],
 
@@ -369,6 +364,5 @@ export const hu: Text = {
     murdererWas: 'A gyilkos:',
     solution: (title) => `Megoldás: ${title}`,
     answer: (murderer, room) => `A gyilkos ${person(murderer)} volt, ${inRoom(room)}.`,
-    footer: (seed, target, guessing) => `Kód: ${seed} · beállítva: ${target}${guessing ? ' · találgatással' : ''}`,
   },
 };

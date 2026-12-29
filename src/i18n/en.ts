@@ -102,14 +102,13 @@ const hint = (r: Reason, puzzle: Puzzle): string => {
 };
 
 /**
- * Puzzles store names, rooms, titles and themes in English. `person`, `room`, `title` and
- * `theme` turn those into what is shown; every other function takes the stored English form.
+ * Puzzles store names, rooms and titles in English. `person`, `room` and `title` turn
+ * those into what is shown; every other function takes the stored English form.
  */
 export const en = {
   person: (name: string): string => name,
   room: (name: string): string => name,
   title: (title: string): string => title,
-  theme: (theme: string): string => theme,
   landmarks,
   bands: ['Beginner', 'Easy', 'Intermediate', 'Hard', 'Expert'],
 
@@ -221,8 +220,6 @@ export const en = {
     murdererWas: 'The murderer was',
     solution: (title: string): string => `Solution: ${title}`,
     answer: (murderer: string, room: string): string => `The murderer was ${murderer}, ${inRoom(room)}.`,
-    footer: (seed: string, target: number, guessing: boolean): string =>
-      `Seed: ${seed} · set to ${target}${guessing ? ' · guessing allowed' : ''}`,
   },
 };
 
