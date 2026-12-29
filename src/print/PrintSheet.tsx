@@ -4,7 +4,7 @@ import { useText } from '../i18n';
 import { Avatar } from '../icons/Avatar';
 import { ObjectIcon } from '../icons/Furniture';
 import { BOARD_VIEW, LineNumbers, RoomNames, SceneLayer } from '../ui/Board';
-import { bandOf, objectsIn } from '../ui/labels';
+import { bandOf, codeOf, objectsIn } from '../ui/labels';
 
 const Objects = ({ title, kinds }: { title: string; kinds: Landmark[] }) => {
   const t = useText();
@@ -19,14 +19,14 @@ const Objects = ({ title, kinds }: { title: string; kinds: Landmark[] }) => {
 /** Only visible on paper. The puzzle is always printed blank. */
 export const PrintSheet = ({ puzzle, withSolution }: { puzzle: Puzzle; withSolution: boolean }) => {
   const t = useText();
-  const { scene, people, clues, solution, murderer, rating, seed } = puzzle;
+  const { scene, people, clues, solution, murderer, rating } = puzzle;
   const objects = objectsIn(scene);
   return (
     <div className="print-root">
       <section className="p-page">
         <header>
           <h1>{t.title(scene.title)}</h1>
-          <p>{t.bands[bandOf(rating.score)]}: {rating.score}{rating.needsGuessing && ` · ${t.needsGuessing}`} · {t.seed}: {seed}</p>
+          <p>{t.bands[bandOf(rating.score)]}: {rating.score}{rating.needsGuessing && ` · ${t.needsGuessing}`} · {t.seed}: {codeOf(puzzle)}</p>
         </header>
         <div className="p-top">
           <svg className="p-board" viewBox={BOARD_VIEW}><LineNumbers /><SceneLayer scene={scene} /><RoomNames scene={scene} /></svg>

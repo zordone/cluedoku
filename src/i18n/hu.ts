@@ -290,6 +290,7 @@ export const hu: Text = {
   toLight: 'Váltás világos módra',
   toDark: 'Váltás sötét módra',
   print: 'Nyomtatás',
+  share: 'Megosztás',
   newPuzzle: 'Új rejtvény',
   cancel: 'Mégse',
 
@@ -342,8 +343,7 @@ export const hu: Text = {
   winDetails: (victim, room) =>
     `Kettesben maradt ${withName(person(victim))} ${inRoom(room)}.`,
   time: 'Idő',
-  samePuzzle: (target, guessing) =>
-    `Ugyanezt a rejtvényt ezzel a kóddal kapod, ha a nehézség ${target}${guessing ? ', és a találgatás is engedélyezve van' : ''}.`,
+  samePuzzle: 'Küldd el ezt a kódot egy barátodnak, és ő is ugyanezt a rejtvényt játszhatja.',
   lookAtBoard: 'Vissza a táblához',
 
   failed: 'Nem sikerült rejtvényt készíteni. Próbáld újra!',
@@ -353,8 +353,20 @@ export const hu: Text = {
   guessingOn: 'Egyes nehéz rejtvényeknél próbálgatni is kell. Megoldás így is csak egy van.',
   guessingOff: 'Minden rejtvény megoldható pusztán logikával.',
   randomSeed: 'Véletlen',
-  seedHint: 'Ugyanaz a kód ugyanazokkal a beállításokkal mindig ugyanazt a rejtvényt adja.',
+  seedHint: 'Kaptál egy kódot? Írd be, és ugyanazt a rejtvényt játszhatod.',
+  seedKnown: 'Ez a kód a nehézséget és a találgatást is tartalmazza.',
+  linkReplaces: 'Egy linkkel nyitottad meg ezt a rejtvényt. Ha elindítod, a mostani játékod elvész.',
+  seedMistyped: 'Ez kódnak tűnik, de valami el van írva benne.',
   generate: 'Mehet',
+  shareTitle: 'Rejtvény megosztása',
+  shareIntro: 'Aki megnyitja ezt a linket, ugyanezt a rejtvényt kapja, üres táblával. Az óra csak akkor indul, amikor először a táblára kattint.',
+  link: 'Link',
+  shareReach: {
+    network: 'Csak ugyanazon a hálózaton működik, és csak addig, amíg a játék fut.',
+    computer: 'Ez a cím csak ezen a gépen működik.',
+  },
+  copyLink: 'Link másolása',
+  copied: 'Kimásolva!',
   printIntro: 'A rejtvény üres példánya egy oldalon, fekete-fehérben, kevés tintával.',
   printSolution: 'A megoldás is kerüljön rá egy második oldalra',
 

@@ -26,3 +26,10 @@ test('only somebody on the board can be certain', () => {
   ] as const) expect(reduce(sure, action)!.marks.ticks).not.toContain(true);
   expect(reduce(sure, { type: 'person', person: 5, cell: 0 })!.marks.ticks[2]).toBe(true);
 });
+
+test('the clock waits for the first click, and Reset does not stop it', () => {
+  expect(start.started).toBe(false);
+  const on = run({ type: 'start' }, { type: 'second' });
+  expect(on).toMatchObject({ started: true, seconds: 1 });
+  expect(reduce(on, { type: 'reset' })).toMatchObject({ started: true, seconds: 1 });
+});

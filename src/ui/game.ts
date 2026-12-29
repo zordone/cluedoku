@@ -13,6 +13,8 @@ export interface Game {
   /** The player's own notes, free text. */
   memo: string;
   seconds: number;
+  /** The clock runs from the first click on the board. */
+  started: boolean;
   status: 'playing' | 'solved' | 'revealed';
 }
 
@@ -26,7 +28,7 @@ const emptyMarks = (): Marks => ({
 });
 
 export const newGame = (puzzle: Puzzle): Game => ({
-  puzzle, marks: emptyMarks(), past: [], future: [], memo: '', seconds: 0, status: 'playing',
+  puzzle, marks: emptyMarks(), past: [], future: [], memo: '', seconds: 0, started: false, status: 'playing',
 });
 
 export type Action =
@@ -38,7 +40,7 @@ export type Action =
   | { type: 'undo' } | { type: 'redo' } | { type: 'reset' }
   | { type: 'tick'; person: PersonId }
   | { type: 'memo'; text: string }
-  | { type: 'second' }
+  | { type: 'start' } | { type: 'second' }
   | { type: 'solved' } | { type: 'reveal' };
 
 const edit = (game: Game, marks: Marks): Game => ({
@@ -118,6 +120,7 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
       return future.length ? { ...game, marks: future[0], past: [...past, marks], future: future.slice(1) } : game;
     case 'reset':
       return edit(game, emptyMarks());
+    case 'start': return game.started ? game : { ...game, started: true };
     case 'second': return { ...game, seconds: game.seconds + 1 };
     case 'solved': return { ...game, status: 'solved' };
     case 'reveal': return { ...game, status: 'revealed', marks: { ...emptyMarks(), at: [...game.puzzle.solution] } };
@@ -158,8 +161,8 @@ export const useGame = () => {
   const [game, dispatch] = useReducer(reduce, null, (): Game | null => {
     try {
       const saved = JSON.parse(localStorage.getItem(GAME_KEY) ?? 'null') as Game | null;
-      // Games saved by older versions lack some kinds of marks.
-      return saved && { ...saved, memo: saved.memo ?? '', marks: { ...emptyMarks(), ...saved.marks } };
+      // Games saved by older versions lack some of this.
+      return saved && { ...saved, memo: saved.memo ?? '', started: saved.started ?? saved.seconds > 0, marks: { ...emptyMarks(), ...saved.marks } };
     } catch {
       return null;
     }
@@ -171,12 +174,12 @@ export const useGame = () => {
       localStorage.setItem(GAME_KEY, JSON.stringify({ ...game, past: [], future: [] }));
     } catch { /* storage full or off */ }
   }, [game]);
-  const playing = game?.status === 'playing';
+  const ticking = game?.status === 'playing' && game.started;
   useEffect(() => {
-    if (!playing) return;
+    if (!ticking) return;
     const timer = setInterval(() => { if (!document.hidden) dispatch({ type: 'second' }); }, 1000);
     return () => clearInterval(timer);
-  }, [playing]);
+  }, [ticking]);
   return [game, dispatch] as const;
 };
 

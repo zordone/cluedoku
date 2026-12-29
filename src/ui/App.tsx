@@ -1,5 +1,6 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Cell } from '../engine/grid';
+import { fromCode, isMistyped, toCore } from '../engine/seed';
 import { type Landmark, type PersonId, type Puzzle, VICTIM } from '../engine/types';
 import { LANGUAGES, type Language, TEXTS, TextContext, useText } from '../i18n';
 import { Avatar, PERSON_COLORS } from '../icons/Avatar';
@@ -10,9 +11,11 @@ import { PrintSheet } from '../print/PrintSheet';
 import { Board, NotePicker, type Ping, type Spot, blockedCells, moveCursor } from './Board';
 import { Dialog } from './Dialog';
 import { HintDialog } from './HintDialog';
+import { ShareDialog } from './ShareDialog';
 import { UiIcon } from './UiIcon';
 import { type Action, type Game, NOTES_OF, SUSPECT_IDS, findMistakes, isSolvedBy, newGame, useGame, useGenerator, useStored } from './game';
-import { bandOf, formatTime, objectsIn } from './labels';
+import { bandOf, codeOf, formatTime, objectsIn } from './labels';
+import { seedInUrl } from './share';
 
 type Tool = { kind: 'person'; id: PersonId } | { kind: 'x' } | { kind: 'erase' }
   /** Notes for one person, or ask who on every click. */
@@ -23,11 +26,9 @@ const DEFAULTS: Preferences = { difficulty: 30, allowGuessing: false, autoCross:
 
 const EVERYONE: PersonId[] = [...SUSPECT_IDS, VICTIM];
 
-const randomSeed = () => Math.random().toString(36).slice(2, 8);
-
-const Toggle = ({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) => (
+const Toggle = ({ checked, onChange, disabled, children }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode }) => (
   <label className="toggle">
-    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     <span className="track" /><span>{children}</span>
   </label>
 );
@@ -126,6 +127,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const act = (spot: Spot, how: Tool) => {
     const { kind, index } = spot;
     if (!playing) return;
+    dispatch({ type: 'start' });
     // Nobody can be on some cells, but crossing them out is fine.
     if (kind === 'cell' && blocked.has(index) && how.kind !== 'x' && how.kind !== 'erase') return setPicking(null);
     if (how.kind === 'erase') dispatch({ type: 'erase', spot });
@@ -255,7 +257,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
             <p>
               <span>{t.bands[bandOf(rating.score)]}: {rating.score}</span>
               {rating.needsGuessing && <span>{t.needsGuessing}</span>}
-              <span>{t.seed}: <code>{puzzle.seed}</code></span>
+              <span>{t.seed}: <code>{codeOf(puzzle)}</code></span>
               <span className="time">{formatTime(game.seconds)}</span>
             </p>
           </div>
@@ -318,9 +320,9 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
         <dl className="stats">
           <div><dt>{t.time}</dt><dd>{formatTime(game.seconds)}</dd></div>
           <div><dt>{t.difficulty}</dt><dd>{rating.score}<small>{t.bands[bandOf(rating.score)]}</small></dd></div>
-          <div><dt>{t.seed}</dt><dd><code>{puzzle.seed}</code></dd></div>
+          <div><dt>{t.seed}</dt><dd><code>{codeOf(puzzle)}</code></dd></div>
         </dl>
-        <p className="same">{t.samePuzzle(puzzle.target, puzzle.allowGuessing)}</p>
+        <p className="same">{t.samePuzzle}</p>
         <button className="primary" onClick={() => setCelebrate(false)}>{t.lookAtBoard}</button>
       </Dialog>
     </>
@@ -337,17 +339,47 @@ export const App = () => {
   const [language, setLanguage] = useStored<Language>('murdoku.language', 'en');
   const t = TEXTS[language] ?? TEXTS.en;
   const [seed, setSeed] = useState('');
-  const [panel, setPanel] = useState<'new' | 'print' | null>(null);
-  const { progress, failed, generate, cancel } = useGenerator((puzzle: Puzzle) =>
-    dispatch({ type: 'load', game: newGame(puzzle) }));
+  /** What the typed seed stands for. Its settings go before the player's own. */
+  const coded = useMemo(() => fromCode(seed), [seed]);
+  const { difficulty, allowGuessing } = coded ?? prefs;
+  const [panel, setPanel] = useState<'new' | 'print' | 'share' | null>(null);
+  /** The seed of a link that was opened, until that puzzle is there or turned down. */
+  const [linked, setLinked] = useState<string | null>(() => {
+    const typed = seedInUrl(location.search);
+    return !typed || (game && typed.toLowerCase() === codeOf(game.puzzle)) ? null : typed;
+  });
+  const { progress, failed, generate, cancel } = useGenerator((puzzle: Puzzle) => {
+    dispatch({ type: 'load', game: newGame(puzzle) });
+    setLinked(null);
+  });
   const busy = progress !== null;
 
   const start = () => {
-    generate({ seed: seed.trim() || randomSeed(), difficulty: prefs.difficulty, allowGuessing: prefs.allowGuessing });
+    generate(coded ?? { seed: toCore(seed), difficulty: prefs.difficulty, allowGuessing: prefs.allowGuessing });
     setPanel(null);
+    setSeed('');
   };
-  // First visit: have a puzzle ready without asking anything.
-  useEffect(() => { if (!game) start(); }, []);
+  const closeNew = () => {
+    setPanel(null);
+    setSeed('');
+    setLinked(null);
+  };
+  useEffect(() => {
+    if (linked) {
+      const settings = fromCode(linked);
+      if (settings && !(game?.started && game.status === 'playing')) return generate(settings);
+      // Ask first if there is a game to lose, or something wrong with the link.
+      setSeed(linked);
+      setPanel('new');
+    }
+    // First visit: have a puzzle ready without asking anything.
+    if (!game) generate({ seed: toCore(''), difficulty: prefs.difficulty, allowGuessing: prefs.allowGuessing });
+  }, []);
+  // The address always leads to the puzzle on screen.
+  const code = game && codeOf(game.puzzle);
+  useEffect(() => {
+    if (code && linked === null) history.replaceState(null, '', `?seed=${encodeURIComponent(code)}`);
+  }, [code, linked]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.look = look;
@@ -374,6 +406,8 @@ export const App = () => {
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
               <span key={theme} className="spin-in"><UiIcon name={theme === 'dark' ? 'sun' : 'moon'} /></span>
             </button>
+            {/* Puzzles from before seeds were codes can't be generated again from a link. */}
+            <button disabled={!code || !fromCode(code)} onClick={() => setPanel('share')}><UiIcon name="link" />{t.share}</button>
             <button disabled={!game} onClick={() => setPanel('print')}><UiIcon name="print" />{t.print}</button>
             <button className="primary" onClick={() => setPanel('new')}><UiIcon name="plus" />{t.newPuzzle}</button>
           </div>
@@ -386,32 +420,33 @@ export const App = () => {
               <span className="magnifier"><UiIcon name="search" size={72} /></span>
               <p>{t.generating}</p>
               <div className="bar"><i style={{ width: `${8 + progress * 92}%` }} /></div>
-              {game && <button onClick={cancel}>{t.cancel}</button>}
+              {game && <button onClick={() => { cancel(); setLinked(null); }}>{t.cancel}</button>}
             </div>
           </div>
         )}
-        <Dialog open={panel === 'new'} onClose={() => setPanel(null)} label={t.newPuzzle}>
+        <Dialog open={panel === 'new'} onClose={closeNew} label={t.newPuzzle}>
           <form onSubmit={(e) => { e.preventDefault(); start(); }}>
             <h2>{t.newPuzzle}</h2>
             <label className="difficulty">
-              <span>{t.difficulty} <b>{prefs.difficulty}</b> {t.bands[bandOf(prefs.difficulty)]}</span>
-              <input type="range" min="0" max="100" value={prefs.difficulty}
+              <span>{t.difficulty} <b>{difficulty}</b> {t.bands[bandOf(difficulty)]}</span>
+              <input type="range" min="0" max="100" value={difficulty} disabled={!!coded}
                 onChange={(e) => setPrefs({ ...prefs, difficulty: Number(e.target.value) })} />
             </label>
-            <Toggle checked={prefs.allowGuessing} onChange={(allowGuessing) => setPrefs({ ...prefs, allowGuessing })}>
+            <Toggle checked={allowGuessing} disabled={!!coded} onChange={(allowGuessing) => setPrefs({ ...prefs, allowGuessing })}>
               {t.allowGuessing}
             </Toggle>
-            <p className="hint">{prefs.allowGuessing ? t.guessingOn : t.guessingOff}</p>
+            <p className="hint">{allowGuessing ? t.guessingOn : t.guessingOff}</p>
             <label className="seed"><span>{t.seed}</span>
               <input type="text" value={seed} placeholder={t.randomSeed} maxLength={40} onChange={(e) => setSeed(e.target.value)} />
             </label>
-            <p className="hint">{t.seedHint}</p>
+            <p className="hint" role="status">{coded ? (linked && game ? t.linkReplaces : t.seedKnown) : isMistyped(seed) ? t.seedMistyped : t.seedHint}</p>
             <div className="dialog-actions">
-              <button type="button" onClick={() => setPanel(null)}>{t.cancel}</button>
+              <button type="button" onClick={closeNew}>{t.cancel}</button>
               <button className="primary" type="submit">{t.generate}</button>
             </div>
           </form>
         </Dialog>
+        {panel === 'share' && code && <ShareDialog code={code} onClose={() => setPanel(null)} />}
         <Dialog open={panel === 'print'} onClose={() => setPanel(null)} label={t.print}>
           <h2>{t.print}</h2>
           <p>{t.printIntro}</p>

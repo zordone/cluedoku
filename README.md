@@ -23,4 +23,4 @@ Other commands: `yarn test`, `yarn typecheck`, `yarn build`.
 - `src/ui`, `src/icons`, `src/print` and `src/styles` are the app itself.
 - `src/i18n` has all text, one file per language. Puzzles are stored in English and translated when shown, so switching language works mid-puzzle.
 
-The same seed, difficulty and guessing setting always give the same puzzle, as long as the engine code doesn't change.
+The seed shown with a puzzle is a 9-character code that also holds the difficulty and the guessing setting (`seed.ts`), so it's all somebody needs to play the same puzzle, as long as the engine code doesn't change.

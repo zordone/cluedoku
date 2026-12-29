@@ -144,6 +144,7 @@ export const en = {
   toLight: 'Switch to light mode',
   toDark: 'Switch to dark mode',
   print: 'Print',
+  share: 'Share',
   newPuzzle: 'New puzzle',
   cancel: 'Cancel',
 
@@ -198,8 +199,7 @@ export const en = {
     return `${where.charAt(0).toUpperCase()}${where.slice(1)}, alone with ${victim}.`;
   },
   time: 'Time',
-  samePuzzle: (target: number, guessing: boolean): string =>
-    `To play the same puzzle, use this seed with difficulty ${target}${guessing ? ' and allow guessing' : ''}.`,
+  samePuzzle: 'Send this seed to a friend, and they can play the same puzzle.',
   lookAtBoard: 'Look at the board',
 
   failed: 'Generating the puzzle failed. Please try again.',
@@ -209,8 +209,20 @@ export const en = {
   guessingOn: 'Some hard puzzles may need trial and error. There is still only one solution.',
   guessingOff: 'Every puzzle can be solved by logic alone.',
   randomSeed: 'Random',
-  seedHint: 'The same seed and settings always give the same puzzle.',
+  seedHint: 'Got a seed from a friend? Enter it to play the same puzzle.',
+  seedKnown: 'This seed includes the difficulty and the guessing setting.',
+  linkReplaces: 'You opened a link to this puzzle. Starting it replaces your current game.',
+  seedMistyped: 'This looks like a seed, but something in it is mistyped.',
   generate: 'Generate',
+  shareTitle: 'Share this puzzle',
+  shareIntro: 'Whoever opens this link gets the same puzzle with an empty board. The clock starts with the first click on the board.',
+  link: 'Link',
+  shareReach: {
+    network: 'It works for anyone on the same network, as long as the game is running.',
+    computer: 'This address only works on this computer.',
+  },
+  copyLink: 'Copy link',
+  copied: 'Copied!',
   printIntro: 'A blank copy of this puzzle on one page, black and white and light on ink.',
   printSolution: 'Add the solution on a second page',
 
