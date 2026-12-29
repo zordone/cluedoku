@@ -5,9 +5,9 @@ import { LANGUAGES, type Language, TEXTS, TextContext, useText } from '../i18n';
 import { Avatar, PERSON_COLORS } from '../icons/Avatar';
 import { Flag } from '../icons/Flag';
 import { ObjectIcon } from '../icons/Furniture';
-import { LOOKS, type Look, LookContext } from '../icons/look';
+import { LOOKS, type Look, LookContext, useLook } from '../icons/look';
 import { PrintSheet } from '../print/PrintSheet';
-import { Board, blockedCells, moveCursor } from './Board';
+import { Board, type Ping, blockedCells, moveCursor } from './Board';
 import { UiIcon } from './UiIcon';
 import { type Action, type Game, SUSPECT_IDS, findMistakes, isSolvedBy, newGame, useGame, useGenerator, useStored } from './game';
 import { bandOf, formatTime, objectsIn } from './labels';
@@ -15,19 +15,25 @@ import { bandOf, formatTime, objectsIn } from './labels';
 type Tool = { kind: 'person'; id: PersonId } | { kind: 'x' } | { kind: 'erase' };
 interface Preferences { difficulty: number; allowGuessing: boolean; autoX: boolean; printSolution: boolean }
 
+const EVERYONE: PersonId[] = [...SUSPECT_IDS, VICTIM];
+
 const randomSeed = () => Math.random().toString(36).slice(2, 8);
 
 const Dialog = ({ open, onClose, className, label, children }: {
   open: boolean; onClose: () => void; className?: string; label: string; children: ReactNode;
 }) => {
   const ref = useRef<HTMLDialogElement>(null);
+  // A drag that starts inside (the slider, selecting text) and ends outside also counts as a click
+  // on the backdrop, so only close if the press started there too.
+  const pressedOutside = useRef(false);
   useEffect(() => {
     if (open && !ref.current?.open) ref.current?.showModal();
     if (!open && ref.current?.open) ref.current.close();
   }, [open]);
   return (
     <dialog ref={ref} className={className} aria-label={label} onClose={onClose}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      onPointerDown={(e) => { pressedOutside.current = e.target === ref.current; }}
+      onClick={(e) => { if (e.target === ref.current && pressedOutside.current) onClose(); }}>
       <div className="dialog-body">{children}</div>
     </dialog>
   );
@@ -55,20 +61,20 @@ const ConfirmButton = ({ onConfirm, question, children }: { onConfirm: () => voi
   );
 };
 
-const Clues = ({ game, selected, onSelect, onTick }: {
-  game: Game; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void;
+const Clues = ({ game, ids, selected, onSelect, onTick }: {
+  game: Game; ids: PersonId[]; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void;
 }) => {
   const t = useText();
-  const { puzzle: { people, clues, scene }, ticks, marks } = game;
+  const { puzzle: { people, clues, scene }, ticks, marks, status } = game;
   return (
-    <ul className="clues">
-      {people.map((person, p) => (
+    <div className="people"><ul className="clues">
+      {ids.map((p) => ({ p, person: people[p] })).map(({ p, person }) => (
         <li
           key={person.initial} style={{ '--person': PERSON_COLORS[p], '--i': p } as CSSProperties}
-          className={`clue${selected === p ? ' selected' : ''}${ticks[p] ? ' ticked' : ''}${marks.at[p] !== null ? ' placed' : ''}`}
+          className={`clue${selected === p ? ' selected' : ''}${ticks[p] ? ' ticked' : ''}${status === 'playing' && marks.at[p] !== null ? ' placed' : ''}`}
         >
           <button className="clue-main" aria-pressed={selected === p} onClick={() => onSelect(p)}>
-            <Avatar person={person} id={p} size={56} />
+            <Avatar person={person} id={p} />
             <span><b>{t.person(person.name)}</b>{p === VICTIM ? t.victimClue : t.clue(p, clues[p], scene, people)}</span>
           </button>
           <button className="tick" aria-pressed={ticks[p]} aria-label={t.tickClue(person.name)} onClick={() => onTick(p)}>
@@ -76,7 +82,7 @@ const Clues = ({ game, selected, onSelect, onTick }: {
           </button>
         </li>
       ))}
-    </ul>
+    </ul></div>
   );
 };
 
@@ -114,6 +120,8 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const [wrong, setWrong] = useState<Set<Cell>>(new Set());
   const [message, setMessage] = useState<Message | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [ping, setPing] = useState<Ping | null>(null);
+  const look = useLook();
   const blocked = blockedCells(scene);
   const playing = status === 'playing';
 
@@ -175,10 +183,31 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const messageText = message && (message.kind === 'wrongAccusation' ? t.wrongAccusation
     : allGood ? t.noMistakes : t.mistakes(message.count));
 
+  // Toy box puts people on both sides of the board.
+  const split = look === 'toybox';
+  const select = (id: PersonId) => {
+    setTool({ kind: 'person', id });
+    if (marks.at[id] !== null) setPing({ person: id });
+  };
+  const clueList = (ids: PersonId[]) => (
+    <Clues game={game} ids={ids} selected={tool.kind === 'person' ? tool.id : null}
+      onSelect={select} onTick={(person) => dispatch({ type: 'tick', person })} />
+  );
+
   return (
     <>
       <main className="play">
+        {split && clueList(EVERYONE.slice(0, 5))}
         <section className="stage">
+          <div className="board-frame">
+            <Board
+              scene={scene} people={people} marks={marks} autoX={prefs.autoX} wrong={wrong} cursor={cursor} ping={ping}
+              selected={tool.kind === 'person' ? tool.id : null} locked={!playing}
+              onCell={(c) => { setCursor(c); act(c, tool); }} onToggleX={(c) => act(c, { kind: 'x' })} onKey={onKey}
+            />
+          </div>
+        </section>
+        <section className="side">
           <div className="case">
             <h2>{t.title(scene.title)}</h2>
             <p>
@@ -187,13 +216,6 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
               <span>{t.seed} <code>{puzzle.seed}</code></span>
               <span className="time">{formatTime(game.seconds)}</span>
             </p>
-          </div>
-          <div className="board-frame">
-            <Board
-              scene={scene} people={people} marks={marks} autoX={prefs.autoX} wrong={wrong} cursor={cursor}
-              selected={tool.kind === 'person' ? tool.id : null} locked={!playing}
-              onCell={(c) => { setCursor(c); act(c, tool); }} onToggleX={(c) => act(c, { kind: 'x' })} onKey={onKey}
-            />
           </div>
           <div className="tools">
             <div className="group" role="group" aria-label={t.tools}>
@@ -212,27 +234,28 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
             </div>
             <Toggle checked={prefs.autoX} onChange={(autoX) => setPrefs({ ...prefs, autoX })}>{t.autoX}</Toggle>
           </div>
-          <div aria-live="polite">
-            {message && <p key={messageText} className={`message${allGood ? '' : ' bad'}`}>{messageText}</p>}
-            {!playing && (
-              <p className="message">
-                {status === 'solved' && `${t.caseClosed} `}{t.verdict(people[murderer].name, people[VICTIM].name, crimeRoom)}
-              </p>
+          <div className="status">
+            <div aria-live="polite">
+              {message && <p key={messageText} className={`message${allGood ? '' : ' bad'}`}>{messageText}</p>}
+              {!playing && (
+                <p className="message">
+                  {status === 'solved' && `${t.caseClosed} `}{t.verdict(people[murderer].name, people[VICTIM].name, crimeRoom)}
+                </p>
+              )}
+            </div>
+            {playing && allPlaced && (
+              <div className="accuse">
+                <h3>{t.whoDidIt}</h3>
+                <div>
+                  {SUSPECT_IDS.map((p) => (
+                    <button key={p} onClick={() => accuse(p)}><Avatar person={people[p]} id={p} size={52} />{t.person(people[p].name)}</button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
-          {playing && allPlaced && (
-            <div className="accuse">
-              <h3>{t.whoDidIt}</h3>
-              <div>
-                {SUSPECT_IDS.map((p) => (
-                  <button key={p} onClick={() => accuse(p)}><Avatar person={people[p]} id={p} size={52} />{t.person(people[p].name)}</button>
-                ))}
-              </div>
-            </div>
-          )}
+          {clueList(split ? EVERYONE.slice(5) : EVERYONE)}
         </section>
-        <Clues game={game} selected={tool.kind === 'person' ? tool.id : null}
-          onSelect={(id) => setTool({ kind: 'person', id })} onTick={(person) => dispatch({ type: 'tick', person })} />
         <section className="help">
           <div>
             <h3>{t.rulesTitle}</h3>

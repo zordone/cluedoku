@@ -5,10 +5,10 @@ __metadata:
   version: 10
   cacheKey: 10c0
 
-"@fontsource-variable/fredoka@npm:^6.0.0":
-  version: 6.0.0
-  resolution: "@fontsource-variable/fredoka@npm:6.0.0"
-  checksum: 10c0/c93edf51aaa99998635b774f687fca6e66e3ff189e997d8ebb8823cc9c4d60af2a7514080a283cd0aee1357cdb8a6da9a06a8d9db8ca39cc3c1e8462ca00391a
+"@fontsource-variable/baloo-2@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "@fontsource-variable/baloo-2@npm:6.0.1"
+  checksum: 10c0/acf90d0b8a5780b74a48bf710cf741cc98c6897face92e8f4a271a16bd0c2bce57b6a23069c8d6d7cdba77a91555f8c1ad0a7dd80e2e4acef9ab8fb37879a504
   languageName: node
   linkType: hard
 
@@ -665,7 +665,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "murdoku@workspace:."
   dependencies:
-    "@fontsource-variable/fredoka": "npm:^6.0.0"
+    "@fontsource-variable/baloo-2": "npm:^6.0.1"
     "@fontsource-variable/nunito": "npm:^6.0.1"
     "@fontsource-variable/quicksand": "npm:^6.0.1"
     "@types/react": "npm:^19.3.4"

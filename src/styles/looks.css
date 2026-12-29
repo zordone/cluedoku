@@ -25,10 +25,10 @@
   --grid: #ffffff16; --wall: #c9b6e0; --window: #8fcbe6; --room-ink: #eadff5; --room-halo: #2b243890; --mark: #efe2fa;
 }
 
-/* ---------- Sticker book: chunky outlines, solid drop shadows, clue stickers under the board ---------- */
+/* ---------- Sticker book: chunky outlines, solid drop shadows, slightly tilted clue stickers ---------- */
 :root[data-look=stickers] {
   color-scheme: light;
-  --font: 'Fredoka Variable', sans-serif; --font-title: 'Fredoka Variable', sans-serif; --title-weight: 650;
+  --font: 'Baloo 2 Variable', sans-serif; --font-title: 'Baloo 2 Variable', sans-serif; --title-weight: 700;
   --radius: 16px; --line: #453a66; --border: 3px solid var(--line); --input-border: var(--border);
   --bg: #d9d2fb; --surface: #ffffff; --ink: #453a66; --soft-ink: #6a5f8f;
   --accent: #ffd66b; --on-accent: #453a66; --accent-soft: #b9f0d5; --on-soft: #2c4a48; --focus: #ff7fa5;
@@ -37,7 +37,7 @@
   --track: #e6e1fa; --tick: #453a66; --backdrop: #453a6699; --select-mix: 60%;
   --floor-0: #fff6dd; --floor-1: #e3f7ee; --floor-2: #ffe6ec; --floor-3: #e6eeff; --floor-4: #fff0e2; --floor-5: #efe6ff; --floor-6: #e2f5fb;
   --grid: #453a661c; --wall: #453a66; --wall-width: 12; --window: #a9e2fa; --room-ink: #5a4f80; --room-halo: #ffffffc0;
-  --mark: #ff6f95; --obj-line: #453a66; --obj-width: 4.500;
+  --mark: #ff6f95; --ping: #ff6f95; --obj-line: #453a66; --obj-width: 4.500;
 }
 :root[data-look=stickers] body { background-image: radial-gradient(var(--dots, #c6bcf6) 3px, transparent 3.500px); background-size: 28px 28px; }
 :root[data-look=stickers][data-theme=dark] {
@@ -51,10 +51,7 @@
 }
 [data-look=stickers] button:hover:not(:disabled) { transform: translate(-1px, -1px); }
 [data-look=stickers] button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: none; }
-[data-look=stickers] .play { grid-template-columns: minmax(0, 1fr); }
-[data-look=stickers] .stage { max-width: 860px; }
-[data-look=stickers] .clues { grid-template-columns: repeat(auto-fit, minmax(max(290px, 30%), 1fr)); gap: 16px; order: 1; }
-[data-look=stickers] .help { order: 2; }
+[data-look=stickers] .clues { gap: 13px 16px; }
 [data-look=stickers] .clue:nth-child(odd) { rotate: -.7deg; }
 [data-look=stickers] .clue:nth-child(3n) { rotate: .8deg; }
 [data-look=stickers] .clue { background: color-mix(in oklab, var(--person) 22%, var(--surface)); }
@@ -87,19 +84,15 @@
 }
 [data-look=toybox] .patterns { display: block; }
 [data-look=toybox] pattern { fill: var(--pattern); }
-@media (min-width: 1180px) {
-  [data-look=toybox] .app { max-width: 1480px; }
-  [data-look=toybox] .play { grid-template-columns: minmax(230px, 1fr) minmax(0, 800px) minmax(230px, 1fr); grid-template-rows: repeat(4, auto) auto 1fr; gap: 14px 22px; }
-  [data-look=toybox] .stage { grid-area: 1 / 2 / 7 / 3; }
-  [data-look=toybox] .clues { display: contents; }
-  [data-look=toybox] .clue { align-self: stretch; grid-column: 3; }
-  [data-look=toybox] .clue:nth-child(-n + 5) { grid-column: 1; }
-  [data-look=toybox] .clue:nth-child(1), [data-look=toybox] .clue:nth-child(6) { grid-row: 1; }
-  [data-look=toybox] .clue:nth-child(2), [data-look=toybox] .clue:nth-child(7) { grid-row: 2; }
-  [data-look=toybox] .clue:nth-child(3), [data-look=toybox] .clue:nth-child(8) { grid-row: 3; }
-  [data-look=toybox] .clue:nth-child(4), [data-look=toybox] .clue:nth-child(9) { grid-row: 4; }
-  [data-look=toybox] .clue:nth-child(5) { grid-row: 5; }
-  [data-look=toybox] .help { grid-row: 7; }
+@media (min-width: 1081px) {
+  [data-look=toybox] .play { --side-min: 640px; grid-template-columns: minmax(0, 1fr) var(--board) minmax(0, 1.15fr); gap: 20px; }
+  /* Keeps its height when the accusation panel makes the other side longer. */
+  [data-look=toybox] .play > .people { align-self: start; min-height: var(--board); }
+}
+
+:root[data-theme=dark] .clue.placed:not(.selected, :hover) {
+  opacity: .4;
+  border-color: transparent;
 }
 
 /* ---------- Dark mode, all looks: people, notes and X marks go on top of these, so they must not glow ---------- */

@@ -1,4 +1,4 @@
-import '@fontsource-variable/fredoka';
+import '@fontsource-variable/baloo-2';
 import '@fontsource-variable/nunito';
 import '@fontsource-variable/quicksand';
 import { StrictMode } from 'react';

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type MouseEvent, memo, useMemo } from 'react';
+import { type KeyboardEvent, type MouseEvent, memo, useEffect, useMemo, useRef } from 'react';
 import { CELLS, type Cell, N, SIDES, cellAt, colOf, neighbour, rowOf } from '../engine/grid';
 import { furnitureCells, isOccupiable } from '../engine/scene';
 import type { Person, PersonId, Scene } from '../engine/types';
@@ -117,6 +117,11 @@ export interface Marks {
   notes: number[];
 }
 
+/** A request to point out where someone is. Every new object plays the animation again. */
+export interface Ping { person: PersonId }
+
+const PING_MS = 1200;
+
 interface Props {
   scene: Scene;
   people: Person[];
@@ -125,6 +130,7 @@ interface Props {
   /** Cells flagged by the last check. */
   wrong: Set<Cell>;
   cursor: Cell | null;
+  ping: Ping | null;
   selected: PersonId | null;
   locked: boolean;
   onCell: (c: Cell) => void;
@@ -132,11 +138,27 @@ interface Props {
   onKey: (e: KeyboardEvent) => void;
 }
 
-export const Board = ({ scene, people, marks, autoX, wrong, cursor, selected, locked, onCell, onToggleX, onKey }: Props) => {
+export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, selected, locked, onCell, onToggleX, onKey }: Props) => {
   const t = useText();
   const blocked = useMemo(() => blockedCells(scene), [scene]);
   const placed = marks.at.filter((c) => c !== null);
   const crossed = (c: Cell) => autoX && placed.some((p) => p !== c && (rowOf(p) === rowOf(c) || colOf(p) === colOf(c)));
+  const token = useRef<SVGGElement>(null);
+  const ring = useRef<SVGRectElement>(null);
+  const pinged = ping && marks.at[ping.person];
+
+  useEffect(() => {
+    if (!ping) return;
+    ring.current?.animate(
+      { opacity: [0, 1, 0.25, 1, 0.25, 1, 0] }, { duration: PING_MS, easing: 'ease-in-out' },
+    );
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ring.current?.animate({ transform: ['scale(1.7)', 'scale(1)'] }, { duration: PING_MS / 3, easing: 'ease-out' });
+    token.current?.animate({
+      transform: ['none', 'scale(1.3) rotate(-9deg)', 'scale(1.3) rotate(9deg)', 'scale(1.3) rotate(-9deg)', 'scale(1.2) rotate(6deg)', 'none'],
+    }, { duration: PING_MS, easing: 'ease-in-out' });
+  }, [ping]);
+
   const describe = (c: Cell): string => {
     const who = marks.at.indexOf(c);
     const thing = scene.furniture.find((f) => furnitureCells(f).includes(c));
@@ -174,7 +196,7 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, selected, lo
             {who < 0 && !marks.x[c] && crossed(c) && <path className="x-mark auto" d="M38 38L62 62M62 38L38 62" pathLength="1" />}
             {who >= 0 && (
               <g transform="translate(5 3) scale(.9)">
-                <g key={who} className="token pop"><AvatarShape person={people[who]} id={who} /></g>
+                <g key={who} ref={ping?.person === who ? token : undefined} className="token pop"><AvatarShape person={people[who]} id={who} /></g>
               </g>
             )}
             {wrong.has(c) && <rect className="wrong" x="7" y="7" width="86" height="86" rx="14" />}
@@ -182,6 +204,11 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, selected, lo
         );
       })}
       <RoomNames scene={scene} />
+      {typeof pinged === 'number' && (
+        <g transform={`translate(${colOf(pinged) * 100} ${rowOf(pinged) * 100})`}>
+          <rect ref={ring} className="ping" x="2" y="2" width="96" height="96" rx="16" />
+        </g>
+      )}
       {cursor !== null && (
         <rect className="cursor" x="5" y="5" width="90" height="90" rx="14"
           style={{ transform: `translate(${colOf(cursor) * 100}px, ${rowOf(cursor) * 100}px)` }} />
