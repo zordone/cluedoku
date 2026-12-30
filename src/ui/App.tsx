@@ -6,7 +6,7 @@ import { LANGUAGES, type Language, TEXTS, TextContext, useText } from '../i18n';
 import { Avatar, PERSON_COLORS } from '../icons/Avatar';
 import { Flag } from '../icons/Flag';
 import { ObjectIcon } from '../icons/Furniture';
-import { LOOKS, type Look, LookContext, useLook } from '../icons/look';
+import { LOOKS, type Look, LookContext } from '../icons/look';
 import { PrintSheet } from '../print/PrintSheet';
 import { Board, NotePicker, type Ping, type Spot, blockedCells, moveCursor } from './Board';
 import { Dialog } from './Dialog';
@@ -48,15 +48,15 @@ const ConfirmButton = ({ onConfirm, question, children }: { onConfirm: () => voi
   );
 };
 
-const Clues = ({ game, ids, selected, onSelect, onTick, children }: {
-  game: Game; ids: PersonId[]; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void; children?: ReactNode;
+const Clues = ({ game, selected, onSelect, onTick, children }: {
+  game: Game; selected: PersonId | null; onSelect: (p: PersonId) => void; onTick: (p: PersonId) => void; children: ReactNode;
 }) => {
   const t = useText();
   const { puzzle: { people, clues, scene }, marks, status } = game;
   const { ticks } = marks;
   return (
     <div className="people"><ul className="clues">
-      {ids.map((p) => ({ p, person: people[p] })).map(({ p, person }) => (
+      {EVERYONE.map((p) => ({ p, person: people[p] })).map(({ p, person }) => (
         <li
           key={person.initial} style={{ '--person': PERSON_COLORS[p], '--i': p } as CSSProperties}
           className={`clue${selected === p ? ' selected' : ''}${status === 'playing' && marks.at[p] !== null ? ' placed' : ''}`}
@@ -114,7 +114,6 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const [message, setMessage] = useState<Message | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const [ping, setPing] = useState<Ping | null>(null);
-  const look = useLook();
   const blocked = blockedCells(scene);
   const playing = status === 'playing';
 
@@ -231,28 +230,16 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const messageText = message && (message.kind === 'wrongAccusation' ? t.wrongAccusation
     : allGood ? t.noMistakes : t.mistakes(message.count));
 
-  // Toy box puts people on both sides of the board.
-  const split = look === 'toybox';
   const select = (id: PersonId) => {
     lastPerson.current = id;
     // In notes, a second click goes back to asking who.
     setTool(tool.kind === 'note' ? { kind: 'note', id: tool.id === id ? null : id } : { kind: 'person', id });
     setPing({ person: id });
   };
-  const clueList = (ids: PersonId[], below?: ReactNode) => (
-    <Clues game={game} ids={ids} selected={selected} onSelect={select} onTick={(person) => dispatch({ type: 'tick', person })}>
-      {below}
-    </Clues>
-  );
-  const memo = (
-    <textarea className="memo" rows={4} spellCheck={false} aria-label={t.memo} placeholder={t.memo}
-      value={game.memo} onChange={(e) => dispatch({ type: 'memo', text: e.target.value })} />
-  );
 
   return (
     <>
       <main className="play">
-        {split && clueList(EVERYONE.slice(0, 5))}
         <section className="stage">
           <div className="board-frame"><div className="board-wrap" ref={stage}>
             <Board
@@ -315,7 +302,10 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
               </div>
             )}
           </div>
-          {clueList(split ? EVERYONE.slice(5) : EVERYONE, memo)}
+          <Clues game={game} selected={selected} onSelect={select} onTick={(person) => dispatch({ type: 'tick', person })}>
+            <textarea className="memo" rows={4} spellCheck={false} aria-label={t.memo} placeholder={t.memo}
+              value={game.memo} onChange={(e) => dispatch({ type: 'memo', text: e.target.value })} />
+          </Clues>
         </section>
         <section className="help">
           <div>
@@ -350,7 +340,9 @@ export const App = () => {
   const [storedPrefs, setPrefs] = useStored<Partial<Preferences>>('cluedoku.preferences.v1', DEFAULTS);
   const prefs: Preferences = { ...DEFAULTS, ...storedPrefs };
   const [theme, setTheme] = useStored<'light' | 'dark'>('cluedoku.theme', 'dark');
-  const [look, setLook] = useStored<Look>('cluedoku.look', 'stickers');
+  const [storedLook, setLook] = useStored<Look>('cluedoku.look', 'stickers');
+  // It may be one that no longer exists.
+  const look = LOOKS.includes(storedLook) ? storedLook : 'stickers';
   const [language, setLanguage] = useStored<Language>('cluedoku.language', 'en');
   const t = TEXTS[language] ?? TEXTS.en;
   const [seed, setSeed] = useState('');
@@ -407,7 +399,7 @@ export const App = () => {
       <div className="app">
         <header className="top">
           <h1>Cluedoku</h1>
-          <div className="looks" role="group" aria-label={t.designConcept}>
+          <div className="looks" role="group" aria-label={t.look}>
             {LOOKS.map((l) => <button key={l} aria-pressed={look === l} onClick={() => setLook(l)}>{t.looks[l]}</button>)}
           </div>
           <div className="top-actions">

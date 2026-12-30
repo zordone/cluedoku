@@ -36,7 +36,7 @@ The clock only starts with your first click on the board, so take your time read
 - **Seven crime scenes:** a country manor, an office, a seaside hotel, a museum, a theatre, a cruise ship and a hospital.
 - **Challenge a friend:** **Share** gives you a link to the very same puzzle.
 - **Pen and paper:** **Print** puts the puzzle on a single page that's light on ink. The solution is optional.
-- **Three looks:** Dollhouse, Sticker book and Toy box, each in light and dark.
+- **Six looks:** Stickers, Arcade, Candy, Chalk, Felt and Haunted, each in light and dark.
 - **English and Hungarian:** switch any time, even in the middle of a puzzle.
 
 Your game is saved in your browser, so you can close the page and carry on later.

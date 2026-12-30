@@ -29,7 +29,7 @@
   .print-root .floor, .print-root .patterns { display: none; }
   .print-root .grid-lines { stroke: #999; stroke-width: 1.5; }
   .print-root .walls { stroke: #000; stroke-width: 7; }
-  .print-root .line-numbers text { fill: #555; font-size: 20px; }
+  .print-root .line-numbers text { fill: #555; font: 700 20px 'Nunito Variable', sans-serif; }
   .print-root .room-name { fill: #000; stroke: #fff; font: 700 15px 'Nunito Variable', sans-serif; }
   .print-root .window-pane { fill: #fff; stroke: #000; stroke-width: 3; }
   .print-root .window-bar { stroke: #000; stroke-width: 3; }

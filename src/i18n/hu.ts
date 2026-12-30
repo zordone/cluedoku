@@ -421,8 +421,8 @@ export const hu: Text = {
   line: (axis, n) => `${n}. ${axis === 'row' ? 'sor' : 'oszlop'}`,
   crossedOut: 'kihúzva',
 
-  designConcept: 'Megjelenés',
-  looks: { dollhouse: 'Babaház', stickers: 'Matricafüzet', toybox: 'Játékdoboz' },
+  look: 'Megjelenés',
+  looks: { stickers: 'Matricák', arcade: 'Játékgép', candy: 'Cukorka', chalk: 'Kréta', felt: 'Filc', haunted: 'Kísértet' },
   language: 'Nyelv',
   toLight: 'Váltás világos módra',
   toDark: 'Váltás sötét módra',

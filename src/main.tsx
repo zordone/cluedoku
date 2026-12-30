@@ -1,6 +1,4 @@
-import '@fontsource-variable/baloo-2';
-import '@fontsource-variable/nunito';
-import '@fontsource-variable/quicksand';
+import './fonts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/base.css';

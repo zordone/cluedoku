@@ -41,6 +41,11 @@ export const SceneLayer = memo(({ scene }: { scene: Scene }) => {
   return (
     <g className="scene">
       <defs>
+        {/* Shaky lines, as if drawn by hand. Also only used by some looks. */}
+        <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" />
+          <feDisplacementMap in="SourceGraphic" scale="7" />
+        </filter>
         {/* Floor patterns, only used by some looks */}
         <pattern id="floor-tiles" width="50" height="50" patternUnits="userSpaceOnUse">
           <path d="M0 0h25v25h-25zM25 25h25v25h-25z" />
@@ -64,6 +69,8 @@ export const SceneLayer = memo(({ scene }: { scene: Scene }) => {
       {scene.furniture.map((f, i) => <FurnitureShape key={i} item={f} />)}
       <path className="walls" d={walls} />
       <rect className="walls outer" x="0" y="0" width="900" height="900" rx="6" />
+      <path className="walls-top" d={walls} />
+      <rect className="walls-top" x="0" y="0" width="900" height="900" rx="6" />
       {scene.windows.map(({ cell, side }, i) => {
         const x = colOf(cell) * 100;
         const y = rowOf(cell) * 100;

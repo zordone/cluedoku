@@ -60,6 +60,8 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .room-names { pointer-events: none; }
 .line-numbers text, .line-number { font: 700 24px var(--font); fill: var(--soft-ink); }
 .line-number { transition: transform .2s ease-out; }
+/* Decoration on top of the walls, only in some looks. */
+.walls-top { display: none; fill: none; }
 .window-pane { fill: var(--window); stroke: var(--wall); stroke-width: 4; }
 .window-bar { stroke: var(--wall); stroke-width: 4; }
 

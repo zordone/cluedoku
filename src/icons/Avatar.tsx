@@ -40,12 +40,18 @@ const HAIR_SHAPES: { back?: ReactNode; front?: ReactNode; extra?: ReactNode }[] 
 ];
 
 const BODY: Record<Look, string> = {
-  // Shoulders of a bust
-  dollhouse: 'M8 100C8 70 26 58 50 58C74 58 92 70 92 100Z',
   // A jelly-bean block
   stickers: 'M14 97C10 70 18 57 34 57L66 57C82 57 90 70 86 97Z',
-  // A wooden peg doll
-  toybox: 'M20 97C20 82 30 72 32 56L68 56C70 72 80 82 80 97C70 100 30 100 20 97Z',
+  // Stepped, like a sprite
+  arcade: 'M10 98V74H18V66H26V58H74V66H82V74H90V98Z',
+  // A gumdrop
+  candy: 'M10 92C10 66 26 55 50 55C74 55 90 66 90 92Q90 99 82 99H18Q10 99 10 92Z',
+  // Drawn in one go, not quite straight
+  chalk: 'M12 97C13 78 17 63 33 58C45 56 58 56 68 59C82 64 86 80 89 96C62 99 38 98 12 97Z',
+  // Cut out of felt
+  felt: 'M16 98C8 84 14 62 30 58H70C86 62 92 84 84 98Z',
+  // A cloak with a ragged hem
+  haunted: 'M8 100C14 84 18 66 34 57L50 62L66 57C82 66 86 84 92 100L78 95L64 100L50 95L36 100L22 95Z',
 };
 
 interface Props { person: Person; id: PersonId; size?: number | string; className?: string }
@@ -60,7 +66,7 @@ export const AvatarShape = ({ person, id }: Pick<Props, 'person' | 'id'>) => {
       <g className="hair" fill={HAIR[id]}>{hair.back}</g>
       <path className="body" d={BODY[look]} fill={PERSON_COLORS[id]} />
       <circle className="skin" cx="50" cy="36" r="23" fill={SKIN[id]} />
-      {look !== 'toybox' && (
+      {look !== 'chalk' && (
         <g className="blush"><circle cx="35" cy="44" r="4.5" /><circle cx="65" cy="44" r="4.5" /></g>
       )}
       <g className="hair" fill={HAIR[id]}>{hair.front}</g>

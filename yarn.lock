@@ -12,6 +12,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/dynapuff@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/dynapuff@npm:6.0.0"
+  checksum: 10c0/8d4d68e0242d44bdf27ba0cd59389d3069652db5a4e35795694f5240164dd3957d4766f8f1e24a34e04e595011e2907e9832cdb6447e58e66304eea4ba5073e4
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/grandstander@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "@fontsource-variable/grandstander@npm:6.0.1"
+  checksum: 10c0/56c9b5816a41f78790d34329fd8fd0140627395f3cddf46037c1ab11e9c992bbfaf46c3d317f8ec9b8f9f7a72fec7a8817ef2c0c5719e3ac486d2f2879631d99
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/grenze-gotisch@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "@fontsource-variable/grenze-gotisch@npm:6.0.1"
+  checksum: 10c0/0fd688e275bc05fa7ca4459c1db2216349041c277f4e3856f07e482c556b73c52a4a5003b063d8d0d213bbb3b367877fc5a253074c0be9e7c97dc6e73368d723
+  languageName: node
+  linkType: hard
+
 "@fontsource-variable/nunito@npm:^6.0.1":
   version: 6.0.1
   resolution: "@fontsource-variable/nunito@npm:6.0.1"
@@ -19,10 +40,31 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource-variable/quicksand@npm:^6.0.1":
+"@fontsource-variable/playpen-sans@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource-variable/playpen-sans@npm:6.0.0"
+  checksum: 10c0/ecbb10ffe7bc2ce6656a925c525d80843bb8eff7b7aab571637af55e27eca54fb4653b188709bf34f532a67f4cd0120c238ec7e6fc8894fb83b79c55d4bde1d8
+  languageName: node
+  linkType: hard
+
+"@fontsource/alegreya-sans@npm:^6.0.1":
   version: 6.0.1
-  resolution: "@fontsource-variable/quicksand@npm:6.0.1"
-  checksum: 10c0/85304ffc09505d015135df36cf056183d2e834d53d1b6dde06fd7a722c84cb4cf3c16bc6dc4b8b4ffd4bb8a0c22d7516a593315795705c2e3b04f85d0f6e71b7
+  resolution: "@fontsource/alegreya-sans@npm:6.0.1"
+  checksum: 10c0/b7e01257e9e9ef5b22860fa8115737c6769e71f46426ce621c710086e58b16f3131fd56f59e5677d6dab00448ad719d9e0cc0442b19aaeb585da6c66d2be31b8
+  languageName: node
+  linkType: hard
+
+"@fontsource/jersey-20@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource/jersey-20@npm:6.0.0"
+  checksum: 10c0/49d4099acff7710d72d10702bfbc7815a4d20f7a80a6cf44d8c38e844a019fde8368125e2125da8ddaf484237112588e6c0cf0c739cc8c458f17d75aa644e355
+  languageName: node
+  linkType: hard
+
+"@fontsource/press-start-2p@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource/press-start-2p@npm:6.0.0"
+  checksum: 10c0/bfa6708d31f20dfc6d7026965c02dbe2b304d51fad47a66441f43c7ecbde2351cd49746fa0b743d1c7434bce5c219675c6a7c16c8a8178084cf901ff27d0b899
   languageName: node
   linkType: hard
 
@@ -441,8 +483,14 @@ __metadata:
   resolution: "cluedoku@workspace:."
   dependencies:
     "@fontsource-variable/baloo-2": "npm:^6.0.1"
+    "@fontsource-variable/dynapuff": "npm:^6.0.0"
+    "@fontsource-variable/grandstander": "npm:^6.0.1"
+    "@fontsource-variable/grenze-gotisch": "npm:^6.0.1"
     "@fontsource-variable/nunito": "npm:^6.0.1"
-    "@fontsource-variable/quicksand": "npm:^6.0.1"
+    "@fontsource-variable/playpen-sans": "npm:^6.0.0"
+    "@fontsource/alegreya-sans": "npm:^6.0.1"
+    "@fontsource/jersey-20": "npm:^6.0.0"
+    "@fontsource/press-start-2p": "npm:^6.0.0"
     "@types/react": "npm:^19.3.4"
     "@types/react-dom": "npm:^19.3.0"
     "@vitejs/plugin-react": "npm:^6.4.0"

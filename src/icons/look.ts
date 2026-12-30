@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
-/** The design concepts. Each one changes colours, shapes, characters and layout. */
-export const LOOKS = ['dollhouse', 'stickers', 'toybox'] as const;
+/** Each look changes colours, fonts, shapes and characters. The layout is the same in all of them. */
+export const LOOKS = ['stickers', 'arcade', 'candy', 'chalk', 'felt', 'haunted'] as const;
 export type Look = (typeof LOOKS)[number];
 
 export const LookContext = createContext<Look>('stickers');

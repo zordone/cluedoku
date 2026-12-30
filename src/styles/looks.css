@@ -1,31 +1,6 @@
-/* The three design concepts, each in light and dark. */
+/* The looks, each in light and dark. */
 
-/* ---------- Dollhouse: soft, flat, no outlines, every room its own pastel ---------- */
-:root[data-look=dollhouse] {
-  color-scheme: light;
-  --font: 'Nunito Variable', sans-serif; --font-title: 'Nunito Variable', sans-serif; --title-weight: 850;
-  --radius: 14px; --border: 0 solid transparent; --input-border: 2px solid #ecd9e6;
-  --bg: #fcebf1; --surface: #ffffff; --ink: #4b3d5c; --soft-ink: #7d6c8d;
-  --accent: #e0708f; --on-accent: #ffffff; --accent-soft: #fbd0dc; --on-soft: #7a2f49; --focus: #8f86e8;
-  --shadow: 0 10px 30px #d9a3bb55; --shadow-small: 0 3px 10px #d9a3bb40;
-  --good: #6fbf8b; --good-soft: #d9f2de; --good-ink: #2e6a45; --bad: #d9506f; --bad-soft: #ffd9df; --bad-ink: #97283f;
-  --track: #ecdde8; --tick: #d8c6da; --backdrop: #fcebf1cc; --select-mix: 45%;
-  --floor-0: #fde2e8; --floor-1: #ddebfb; --floor-2: #fdf0cf; --floor-3: #dcf2df; --floor-4: #eae0fa; --floor-5: #fde6d3; --floor-6: #d5f0ee;
-  --grid: #ffffffb0; --wall: #8d7ba3; --wall-width: 11; --window: #c9ecfa; --room-ink: #6d5c80; --room-halo: #ffffffa0;
-  --mark: #7a6690; --cross: #f27a99; --obj-line: none; --obj-width: 0;
-}
-:root[data-look=dollhouse][data-theme=dark] {
-  color-scheme: dark; --input-border: 2px solid #55486b;
-  --bg: #2b2438; --surface: #3a314b; --ink: #f4eafa; --soft-ink: #bcaacb;
-  --accent: #f08fa9; --on-accent: #3a1724; --accent-soft: #6d4560; --on-soft: #ffe0e8; --focus: #b5adff;
-  --shadow: 0 10px 30px #0005; --shadow-small: 0 3px 10px #0003;
-  --good-soft: #2f5344; --good-ink: #c9f2d6; --bad: #f58aa0; --bad-soft: #63314a; --bad-ink: #ffd7de;
-  --track: #564a6b; --tick: #7c6d92; --backdrop: #1c1726cc; --select-mix: 32%;
-  --floor-0: #5b4055; --floor-1: #3f4c6c; --floor-2: #5b5145; --floor-3: #3f5852; --floor-4: #4f4570; --floor-5: #5f4a4b; --floor-6: #3b5662;
-  --grid: #ffffff16; --wall: #c9b6e0; --window: #8fcbe6; --room-ink: #eadff5; --room-halo: #2b243890; --mark: #efe2fa; --cross: #ff9ab2;
-}
-
-/* ---------- Sticker book: chunky outlines, solid drop shadows, slightly tilted clue stickers ---------- */
+/* ---------- Stickers: chunky outlines, solid drop shadows, slightly tilted clue stickers ---------- */
 :root[data-look=stickers] {
   color-scheme: light;
   --font: 'Baloo 2 Variable', sans-serif; --font-title: 'Baloo 2 Variable', sans-serif; --title-weight: 700;
@@ -61,38 +36,6 @@
 [data-look=stickers] .clue.selected { border-color: var(--person); box-shadow: 5px 5px 0 var(--person); }
 [data-look=stickers] .clue-main:active:not(:disabled) { transform: none; }
 
-/* ---------- Toy box: wooden peg dolls, patterned floors, suspects on both sides of the board ---------- */
-:root[data-look=toybox] {
-  color-scheme: light;
-  --font: 'Quicksand Variable', sans-serif; --font-title: 'Quicksand Variable', sans-serif; --title-weight: 750;
-  --radius: 22px; --line: #c9dfe6; --border: 2px solid var(--line); --input-border: var(--border);
-  --bg: #e2f2f6; --surface: #fbfeff; --ink: #35505c; --soft-ink: #5f7c88;
-  --accent: #4f9fb0; --on-accent: #ffffff; --accent-soft: #ffe3a8; --on-soft: #634a16; --focus: #f29a76;
-  --shadow: 0 6px 0 #c9dfe6; --shadow-small: 0 3px 0 #c9dfe6;
-  --good: #74b98e; --good-soft: #dcf3e1; --good-ink: #2f6746; --bad: #dd6d5e; --bad-soft: #ffe0d9; --bad-ink: #92382b;
-  --track: #cfe3e9; --tick: #bcd5dd; --backdrop: #e2f2f6cc; --select-mix: 38%;
-  --floor-0: #fbeedd; --floor-1: #e3f1ec; --floor-2: #f9e7e6; --floor-3: #e6edf8; --floor-4: #f6f1d9; --floor-5: #eee8f5; --floor-6: #dff0f4;
-  --pattern: #35505c12; --grid: #35505c18; --wall: #b98f6b; --wall-width: 14; --window: #bfe6f5; --room-ink: #4c6672; --room-halo: #ffffffc0;
-  --mark: #dd7a5f; --cross: #f0846a; --obj-line: #7a5b4766; --obj-width: 2.500;
-}
-:root[data-look=toybox][data-theme=dark] {
-  color-scheme: dark; --line: #35566a; --input-border: 2px solid #44697f;
-  --bg: #1b303d; --surface: #274252; --ink: #eaf6fa; --soft-ink: #a5c3d0;
-  --accent: #8fd0dd; --on-accent: #14303a; --accent-soft: #8a6a34; --on-soft: #fff0cf; --focus: #ffb491;
-  --shadow: 0 6px 0 #142530; --shadow-small: 0 3px 0 #142530;
-  --good-soft: #2d5a4a; --good-ink: #d3f6df; --bad: #f59382; --bad-soft: #6a3a38; --bad-ink: #ffe0da;
-  --track: #3c5d70; --tick: #5d8296; --backdrop: #12222cbf; --select-mix: 30%;
-  --floor-0: #4f4a4a; --floor-1: #345454; --floor-2: #54444f; --floor-3: #3a4c68; --floor-4: #504f42; --floor-5: #484765; --floor-6: #2f5566;
-  --pattern: #ffffff0c; --grid: #ffffff12; --wall: #d3a981; --window: #8ccbe2; --room-ink: #e2eff5; --room-halo: #1b303d90; --mark: #ffb29c; --cross: #ffb29c; --obj-line: #1b303d80;
-}
-[data-look=toybox] .patterns { display: block; }
-[data-look=toybox] pattern { fill: var(--pattern); }
-@media (min-width: 1081px) {
-  [data-look=toybox] .play { --side-min: 640px; grid-template-columns: minmax(0, 1fr) var(--board) minmax(0, 1.15fr); gap: 20px; }
-  /* Keeps its height when the accusation panel makes the other side longer. */
-  [data-look=toybox] .play > .people { align-self: start; min-height: var(--board); }
-}
-
 :root[data-theme=dark] .clue.placed:not(.selected, :hover) {
   --fade: .4;
   border-color: transparent;
@@ -111,3 +54,307 @@
 :root[data-theme=dark] .obj-rockingHorse { --oa: #a37d58 !important; --oc: #7a5236 !important; }
 :root[data-theme=dark] .obj-lifeboat { --oa: #a8603f !important; --ob: #8a7663 !important; --oc: #7a4a30 !important; }
 :root[data-theme=dark] .obj-wheelchair { --oa: #5a86b3 !important; --ob: #a9c0d8 !important; --oc: #8590b0 !important; }
+
+/* ==================== Looks with more to them than colours. All of that is for the screen only: paper has its own style, in print.css. ==================== */
+
+/* ---------- Arcade: sprites, hard pixels, a menu cursor on the selected person ---------- */
+:root[data-look=arcade] {
+  color-scheme: light; --px: 3px; --line: #1d2b53;
+  --font: 'Jersey 20', monospace; --font-title: var(--font); --title-weight: 400;
+  --radius: 0px; --border: 0 solid transparent; --input-border: 0 solid transparent;
+  --bg: #6fc3f2; --surface: #fff7e0; --ink: #1d2b53; --soft-ink: #1f4a75;
+  --accent: #ff5a4d; --on-accent: #fff; --accent-soft: #ffd83d; --on-soft: #1d2b53; --focus: #ff5a4d;
+  --good: #1f9d55; --good-soft: #a9ec8d; --good-ink: #12472c; --bad: #e0344a; --bad-soft: #ffb3a8; --bad-ink: #7a1226;
+  --track: #b9c9d9; --tick: #1d2b53; --backdrop: #1d2b53aa; --lo: #0003; --hi: #fff9;
+  --floor-0: #ffe3a6; --floor-1: #b5ecc0; --floor-2: #ffc9c0; --floor-3: #bfdcff; --floor-4: #ffd6ee; --floor-5: #d9d0ff; --floor-6: #b9f0ee;
+  --pattern: #1d2b530d; --grid: #1d2b5322; --wall: #a5452f; --wall-width: 16; --window: #8ff0ff; --room-ink: #1d2b53; --room-halo: #fffc;
+  --mark: #d1235c; --cross: #ff5a4d; --ping: #ff5a4d; --obj-line: #1d2b53; --obj-width: 4;
+  --shadow-small: 0 calc(var(--px) * -1) 0 var(--line), 0 var(--px) 0 var(--line), calc(var(--px) * -1) 0 0 var(--line), var(--px) 0 0 var(--line), inset -3px -3px 0 var(--lo), inset 3px 3px 0 var(--hi);
+  --shadow: 0 -5px 0 var(--line), 0 5px 0 var(--line), -5px 0 0 var(--line), 5px 0 0 var(--line), 0 13px 0 -3px #0004;
+}
+:root[data-look=arcade][data-theme=dark] {
+  color-scheme: dark; --line: #070d24;
+  --bg: #17235a; --surface: #2c4190; --ink: #f4f7ff; --soft-ink: #a9c0f5;
+  --accent-soft: #ffd83d; --focus: #ffd83d; --good: #4fd672; --good-soft: #1d6b4d; --good-ink: #d6ffd9; --bad: #ff6f7d; --bad-soft: #8c2350; --bad-ink: #ffe1e4;
+  --track: #131d4b; --tick: #8ba4ea; --backdrop: #070d24bb; --lo: #0005; --hi: #ffffff30;
+  --floor-0: #55507a; --floor-1: #2b6470; --floor-2: #6d3f6e; --floor-3: #33539c; --floor-4: #6a4660; --floor-5: #4d419a; --floor-6: #24698a;
+  --pattern: #ffffff0b; --grid: #070d2455; --wall: #e2703f; --window: #9ef2ff; --room-ink: #fff; --room-halo: #131d4bb0; --mark: #ffe27a; --cross: #ff6f7d; --obj-line: #0b1230;
+}
+@media screen {
+  /* Pixel clouds by day, pixel stars at night. */
+  [data-look=arcade] body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='320' shape-rendering='crispEdges' fill='%23fff' fill-opacity='.28'%3E%3Cpath d='M40 80h16v-16h24v-16h48v16h32v16h24v16H40zM300 230h16v-16h32v-16h40v16h24v16h16v16H300z'/%3E%3C/svg%3E"); }
+  [data-look=arcade][data-theme=dark] body { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='260' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' fill-opacity='.3' d='M30 40h4v4h-4zM190 24h4v4h-4zM250 150h4v4h-4zM80 210h4v4h-4zM140 120h4v4h-4z'/%3E%3Cpath fill='%23ffd83d' fill-opacity='.22' d='M222 78h4v-4h4v4h4v4h-4v4h-4v-4h-4zM56 134h4v-4h4v4h4v4h-4v4h-4v-4h-4z'/%3E%3C/svg%3E"); }
+  [data-look=arcade] :is(.patterns, .walls-top) { display: block; }
+  [data-look=arcade] pattern { fill: var(--pattern); }
+  [data-look=arcade] :is(.pattern-0, .pattern-2) { fill: url(#floor-tiles); }
+  [data-look=arcade] .walls { stroke-linejoin: miter; stroke-linecap: square; }
+  [data-look=arcade] .walls-top { stroke: #ffc27a; stroke-width: 5; stroke-dasharray: 14 11; }
+  [data-look=arcade] .hit, [data-look=arcade] :is(.wrong, .cursor, rect.ping) { rx: 0; }
+  [data-look=arcade] .x-mark { stroke-linecap: butt; filter: none; }
+  /* This font has one weight, and is narrow and small for its size. */
+  [data-look=arcade] :is(body, button, .clue-main, .clue-main b, .case p, .note, .room-name, .line-number, .initial, .message, .memo, .hint-text *) { font-weight: 400; }
+  [data-look=arcade] body { font-size: 20px; line-height: 1.2; }
+  [data-look=arcade] .looks button { font-size: 18px; }
+  [data-look=arcade] .hint-text { font-size: 23px; } [data-look=arcade] .hint-text details { font-size: 20px; }
+  [data-look=arcade] :is(.hint, .hint-legend, .same, .keys, .hint-text .hint-tip, .stats dt, .stats small) { font-size: 18px; }
+  [data-look=arcade] .tools button { font-size: 20px; }
+  [data-look=arcade] .people :is(.clues, .memo) { font-size: clamp(19px, min(2.7cqi, 2.4dvh), 27px); line-height: 1.12; }
+  [data-look=arcade] .clue-main { line-height: 1.12; } [data-look=arcade] .clue-main b { font-size: 1.2em; }
+  [data-look=arcade] .note { font-size: 28px; } [data-look=arcade] .note.head { font-size: 26px; } [data-look=arcade] .note.small { font-size: 21px; }
+  [data-look=arcade] .room-name { font-size: 23px; } [data-look=arcade] .line-number { font-size: 34px; } [data-look=arcade] .avatar .initial { font-size: 46px; }
+  [data-look=arcade] .case h2 { font-size: 30px; }
+  [data-look=arcade] h1 { font-family: 'Press Start 2P', var(--font); font-size: 24px; color: #fff; text-shadow: 3px 3px 0 var(--accent), 6px 6px 0 var(--line); padding-right: 8px; }
+  [data-look=arcade] button { font-weight: 550; }
+  [data-look=arcade] button:active:not(:disabled) { transform: translateY(3px); }
+  [data-look=arcade] button.round { border-radius: 0; }
+  [data-look=arcade] .flag { border-radius: 0; }
+  [data-look=arcade] :is(.track, .track::after, .tick, .bar, .bar i) { border-radius: 0; }
+  [data-look=arcade] .track { box-shadow: 0 0 0 3px var(--line); }
+  [data-look=arcade] .group { gap: 10px; }
+  [data-look=arcade] .looks { gap: 9px; }
+  [data-look=arcade] .languages { gap: 9px; }
+  [data-look=arcade] .memo { box-shadow: var(--shadow-small); }
+  [data-look=arcade] .clues { gap: 12px; }
+  [data-look=arcade] .clue.selected {
+    --line: #ffd83d; background: var(--person); color: #1d2b53; box-shadow: 0 -5px 0 var(--line), 0 5px 0 var(--line), -5px 0 0 var(--line), 5px 0 0 var(--line), inset -4px -4px 0 #0003, inset 4px 4px 0 #fff8; z-index: 1;
+  }
+  [data-look=arcade]:not([data-theme=dark]) .clue.selected { --line: #ff5a4d; }
+  [data-look=arcade] .clue.selected::before {
+    content: ''; position: absolute; left: -17px; top: 50%; width: 18px; height: 24px; margin-top: -12px; background: var(--line);
+    clip-path: polygon(0 0, 33% 0, 33% 17%, 66% 17%, 66% 34%, 100% 34%, 100% 66%, 66% 66%, 66% 83%, 33% 83%, 33% 100%, 0 100%); animation: nudge .8s steps(2) infinite; z-index: 2;
+  }
+  [data-look=arcade] .clue.placed:not(.selected) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--line) 35%, transparent); }
+  @keyframes nudge { 50% { transform: translateX(5px); } }
+}
+
+/* ---------- Candy: glossy jelly buttons, chocolate walls, icing floors ---------- */
+:root[data-look=candy] {
+  color-scheme: light; --line: #ffffff;
+  --font: 'Nunito Variable', sans-serif; --font-title: 'DynaPuff Variable', cursive; --title-weight: 650;
+  --radius: 21px; --border: 0 solid transparent; --input-border: 3px solid #ffffff;
+  --bg: #8fe3d0; --surface: #fffafc; --ink: #5a1f3d; --soft-ink: #7b3a5a;
+  --accent: #ff3f86; --on-accent: #fff; --accent-soft: #ff3f86; --on-soft: #fff; --focus: #7a2cff;
+  --good: #22b573; --good-soft: #c9f7da; --good-ink: #0f5a38; --bad: #e8264f; --bad-soft: #ffc9d4; --bad-ink: #8a0f30;
+  --track: #e8c9d8; --tick: #dba9c2; --backdrop: #8fe3d0cc; --stripe: #ffffff40;
+  --floor-0: #ffd3e2; --floor-1: #c9f3e4; --floor-2: #fff0b8; --floor-3: #cfe4ff; --floor-4: #ffdcc2; --floor-5: #e6d5ff; --floor-6: #d3f5fb;
+  --grid: #ffffffa0; --wall: #6b3226; --wall-width: 17; --window: #c8f4ff; --room-ink: #6b2a4a; --room-halo: #ffffffc0;
+  --mark: #c2185b; --cross: #ff3f86; --ping: #ff3f86; --obj-line: #5a1f3d55; --obj-width: 2.5;
+  --gloss: inset 0 2px 1px #fffc, inset 0 -5px 8px #a0205a2e, inset 0 12px 10px -6px #fff9;
+  --shadow-small: var(--gloss), 0 4px 0 #0000001f, 0 7px 12px #5a1f3d2e; --shadow: 0 6px 0 #0000001c, 0 16px 34px #5a1f3d40;
+}
+:root[data-look=candy][data-theme=dark] {
+  color-scheme: dark; --bg: #4a1424; --surface: #74243d; --ink: #fff0f3; --soft-ink: #f3b3c4; --input-border: 3px solid #9c3a58;
+  --focus: #ffe066; --good: #35c98a; --good-soft: #1f6b52; --good-ink: #d5ffe8; --bad: #ff7d95; --bad-soft: #a3153f; --bad-ink: #ffe3e9;
+  --track: #3a0d1b; --tick: #c56883; --backdrop: #2b0912c4; --stripe: #ffffff08;
+  --floor-0: #8a4560; --floor-1: #3d716c; --floor-2: #83683f; --floor-3: #465f94; --floor-4: #8f553f; --floor-5: #69498c; --floor-6: #38708a;
+  --grid: #ffffff1a; --wall: #ffe3c9; --window: #8fe6ff; --room-ink: #fff; --room-halo: #3a0d1ba0; --mark: #ffe066; --cross: #ff86ae; --obj-line: #2b091280;
+  --gloss: inset 0 2px 1px #ffffff66, inset 0 -5px 8px #0004, inset 0 12px 10px -6px #ffffff38;
+  --shadow-small: var(--gloss), 0 4px 0 #0004, 0 8px 14px #0004; --shadow: 0 6px 0 #0004, 0 18px 36px #0006;
+}
+@media screen {
+  [data-look=candy] body { background-image: repeating-linear-gradient(115deg, var(--stripe) 0 34px, transparent 34px 68px); background-attachment: fixed; }
+  [data-look=candy] h1 { font-size: 36px; color: #fff; -webkit-text-stroke: 7px var(--accent); paint-order: stroke fill; filter: drop-shadow(0 4px 0 #0003); }
+  /* Icing on the walls. */
+  [data-look=candy] .walls-top { display: block; stroke: #ff6fa3; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1 19; }
+  [data-look=candy][data-theme=dark] .walls-top { stroke: #ff3f86; }
+  /* A jar of assorted sweets: every group of buttons has its own flavour. */
+  [data-look=candy] button:not(.clue-main, .tick) { --jelly: var(--surface); border-radius: 24px; background: linear-gradient(color-mix(in oklab, var(--jelly) 82%, #fff), var(--jelly) 55%, color-mix(in oklab, var(--jelly) 90%, #6a0036)); }
+  [data-look=candy] .tools .group:nth-child(1) button { --jelly: #ffd23f; color: #5b3200; }
+  [data-look=candy] .tools .group:nth-child(2) button { --jelly: #6ecbff; color: #06385c; }
+  [data-look=candy] .tools .group:nth-child(3) button { --jelly: #a6e35a; color: #28490a; }
+  [data-look=candy] :is(button[aria-pressed=true]:not(.clue-main, .tick), .tools .group button[aria-pressed=true], button.primary) { --jelly: #ff3f86; color: #fff; }
+  [data-look=candy] .tools .group button[aria-pressed=true] { outline: 4px solid #fff; outline-offset: -1px; }
+  [data-look=candy] button.asking { --jelly: var(--bad); color: #fff; }
+  [data-look=candy] button:active:not(:disabled) { transform: translateY(4px) scale(.98, .95); }
+  [data-look=candy] .clue { background-image: linear-gradient(#ffffff2e, transparent 50%); border-radius: 26px; }
+  [data-look=candy] .clue.selected {
+    background: linear-gradient(color-mix(in oklab, var(--person) 60%, #fff), var(--person) 50%, color-mix(in oklab, var(--person) 88%, #333)); color: #4a1130;
+    box-shadow: inset 0 3px 2px #fff, inset 0 -5px 8px #0000001f, 0 0 0 4px #fff, 0 0 0 8px var(--accent), 0 14px 22px #0005; transform: scale(1.015); z-index: 1;
+  }
+  [data-look=candy] .clue.placed:not(.selected) { background-image: none; }
+  [data-look=candy] .x-mark { filter: drop-shadow(0 4px 0 #0004); }
+  [data-look=candy] .x-mark .outline { stroke: #fff; } [data-look=candy][data-theme=dark] .x-mark .outline { stroke: #4a1424; }
+}
+
+/* ---------- Chalk: drawn by hand. Chalk at night, crayons on squared paper by day ---------- */
+:root[data-look=chalk] {
+  color-scheme: light; --line: #2b4a9b;
+  --font: 'Playpen Sans Variable', cursive; --font-title: var(--font); --title-weight: 800;
+  --radius: 12px; --border: 2.5px solid var(--line); --input-border: 2.5px dashed var(--line);
+  --bg: #fdfdf8; --surface: #ffffff; --ink: #23397a; --soft-ink: #5367a0;
+  --accent: #ffe14d; --on-accent: #23397a; --accent-soft: #ffe14d; --on-soft: #23397a; --focus: #e8413c;
+  --shadow: none; --shadow-small: none;
+  --good: #2c9a57; --good-soft: #d3f5d8; --good-ink: #17592f; --bad: #e8413c; --bad-soft: #ffd8d3; --bad-ink: #961b18;
+  --track: #dfe6f7; --tick: #7f95cf; --backdrop: #fdfdf8d0;
+  --floor-0: #fff3d1; --floor-1: #ddf5e2; --floor-2: #ffe1e0; --floor-3: #dfeaff; --floor-4: #ffe9d3; --floor-5: #ece2ff; --floor-6: #dcf4f8;
+  --pattern: #2b4a9b16; --grid: #2b4a9b35; --wall: #2b4a9b; --wall-width: 10; --window: #ffffff; --room-ink: #23397a; --room-halo: #ffffffd0;
+  --mark: #d4297a; --cross: #e8413c; --ping: #e8413c; --sheet: #ffffff; --obj-width: 4.5; --obj-line: #2b4a9b; --rule: #2b4a9b1c;
+  --wobble: 255px 18px 225px 18px / 18px 225px 18px 255px;
+}
+:root[data-look=chalk][data-theme=dark] {
+  color-scheme: dark; --line: #e9efe4;
+  --bg: #2b4238; --surface: #2f493e; --ink: #f6f8ee; --soft-ink: #b9cdbd;
+  --accent: #ffe27a; --on-accent: #26382f; --accent-soft: #ffe27a; --on-soft: #26382f; --focus: #ff9d8a;
+  --good: #8fe0a0; --good-soft: #35654c; --good-ink: #dcffe2; --bad: #ff9d8a; --bad-soft: #74423b; --bad-ink: #ffe5de;
+  --track: #22362d; --tick: #9db8a6; --backdrop: #1a2a23d0;
+  --floor-0: #45513c; --floor-1: #2c5347; --floor-2: #4c4644; --floor-3: #31505a; --floor-4: #504c39; --floor-5: #43475a; --floor-6: #2a5557;
+  --pattern: #ffffff12; --grid: #ffffff2b; --wall: #f2f5ea; --window: #2b4238; --room-ink: #f6f8ee; --room-halo: #26382fc0;
+  --mark: #ffe27a; --cross: #ff9d8a; --ping: #ffe27a; --sheet: #2b4238; --obj-line: #e9efe4; --rule: #ffffff00;
+}
+@media screen {
+  [data-look=chalk] body { background-image: linear-gradient(var(--rule) 1.5px, transparent 1.5px), linear-gradient(90deg, var(--rule) 1.5px, transparent 1.5px); background-size: 26px 26px; }
+  [data-look=chalk][data-theme=dark] body { background-image: radial-gradient(60% 40% at 25% 30%, #ffffff12, transparent), radial-gradient(50% 45% at 80% 75%, #ffffff10, transparent), repeating-linear-gradient(100deg, #ffffff05 0 9px, transparent 9px 23px); background-size: auto; background-attachment: fixed; }
+  [data-look=chalk] :is(.walls, .grid-lines) { filter: url(#rough); }
+  [data-look=chalk] .patterns { display: block; }
+  [data-look=chalk] pattern { fill: var(--pattern); }
+  [data-look=chalk] h1 { font-size: 32px; text-decoration: underline wavy var(--accent) 4px; text-underline-offset: 7px; text-decoration-skip-ink: none; }
+  [data-look=chalk]:not([data-theme=dark]) h1 { text-decoration-color: #e8413c; }
+  [data-look=chalk] :is(button:not(.tick, .round, .clue-main), .memo, .clue, .message) { border-radius: var(--wobble); }
+  [data-look=chalk] .clue:nth-child(even) { border-radius: 18px 225px 18px 255px / 255px 18px 225px 18px; }
+  [data-look=chalk] button { background: transparent; }
+  [data-look=chalk] button:hover:not(:disabled, .clue-main) { transform: rotate(-1.5deg); }
+  [data-look=chalk] :is(button[aria-pressed=true]:not(.clue-main, .tick), button.primary) { background: repeating-linear-gradient(-52deg, var(--accent) 0 7px, color-mix(in srgb, var(--accent) 78%, var(--bg)) 7px 9px); color: var(--on-accent); }
+  [data-look=chalk] button.asking { background: var(--bad); }
+  /* The frame of a blackboard, or tape on paper. */
+  [data-look=chalk] .board-frame { background: var(--sheet); border: 12px solid #c99257; border-radius: 10px; box-shadow: inset 0 0 0 2px #0003, 0 0 0 2px #7d5327; }
+  [data-look=chalk]:not([data-theme=dark]) .board-frame { border: 2.5px solid var(--line); border-radius: 22px 8px 26px 10px / 10px 26px 8px 22px; box-shadow: none; }
+  /* Furniture is sketched: a coloured outline, and a hint of the colour inside. */
+  [data-look=chalk] .obj { stroke: color-mix(in oklab, var(--oa) 45%, var(--line)); }
+  [data-look=chalk] .obj .a { fill: color-mix(in oklab, var(--oa) 48%, var(--sheet)); } [data-look=chalk] .obj .b { fill: color-mix(in oklab, var(--ob) 34%, var(--sheet)); } [data-look=chalk] .obj .c { fill: color-mix(in oklab, var(--oc) 48%, var(--sheet)); }
+  [data-look=chalk] .obj :is(.line, .spokes, .ring) { stroke: color-mix(in oklab, var(--oc) 40%, var(--line)); fill: none; }
+  [data-look=chalk] .avatar { --obj-line: #2a3450; }
+  [data-look=chalk] .x-mark { filter: none; } [data-look=chalk] .x-mark .outline { stroke: var(--sheet); }
+  [data-look=chalk] .clue { --card: transparent; border-width: 2.5px; }
+  /* Coloured in completely, while everyone else is just an outline. */
+  [data-look=chalk] .clue.selected {
+    background: repeating-linear-gradient(-52deg, var(--person) 0 9px, color-mix(in srgb, var(--person) 84%, #fff) 9px 12px); color: #26304d; border: 4px solid var(--ink); rotate: -.8deg; z-index: 1;
+  }
+  [data-look=chalk] .clue.selected .clue-main { padding-block: 6px; }
+}
+
+/* ---------- Felt: cut out of felt and sewn on, with visible stitches ---------- */
+:root[data-look=felt] {
+  color-scheme: light; --line: transparent;
+  --fuzz: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.1 -.38'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)' opacity='.55'/%3E%3C/svg%3E");
+  --font: 'Grandstander Variable', cursive; --font-title: var(--font); --title-weight: 800;
+  --radius: 16px; --border: 0 solid transparent; --input-border: 0 solid transparent;
+  --bg: #f3b73e; --surface: #fff4dc; --ink: #4a2c2a; --soft-ink: #6d4733;
+  --accent: #d8432f; --on-accent: #fff5e4; --accent-soft: #1f8a83; --on-soft: #fff5e4; --focus: #14605c;
+  --good: #3f9a57; --good-soft: #bfe3b0; --good-ink: #1f5230; --bad: #d8432f; --bad-soft: #f7bfa9; --bad-ink: #7f1f12;
+  --track: #d9b98a; --tick: #c39b6c; --backdrop: #f3b73ecc; --sew: #c98f4e;
+  --floor-0: #f9d7a0; --floor-1: #bfe0c0; --floor-2: #f6bfb0; --floor-3: #b9d8e6; --floor-4: #f3e2a5; --floor-5: #dcc8e8; --floor-6: #b5dfd8;
+  --grid: #4a2c2a24; --wall: #9c3527; --wall-width: 19; --window: #d6f3fa; --room-ink: #4a2c2a; --room-halo: #fff4dcb0;
+  --mark: #b5261a; --cross: #d8432f; --ping: #d8432f; --obj-line: #4a2c2a30; --obj-width: 2;
+  --shadow-small: 0 2px 0 #0000002e, 0 5px 7px #00000038; --shadow: 0 3px 0 #00000030, 0 12px 20px #00000045;
+}
+:root[data-look=felt][data-theme=dark] {
+  color-scheme: dark; --bg: #0e4650; --surface: #186472; --ink: #fff3dc; --soft-ink: #a9d5d3;
+  --accent: #f26b4e; --on-accent: #3b1009; --accent-soft: #f5b93f; --on-soft: #43280a; --focus: #ffd36b;
+  --good: #7fcf83; --good-soft: #2a7457; --good-ink: #e2ffd9; --bad: #ff8e74; --bad-soft: #9a3a30; --bad-ink: #ffe7dc;
+  --track: #0a343c; --tick: #67a3a8; --backdrop: #07262cc4; --sew: #f3d9a677;
+  --floor-0: #6b5a4c; --floor-1: #2f6b58; --floor-2: #7a4a4d; --floor-3: #2f5e82; --floor-4: #6f6640; --floor-5: #5a4b7c; --floor-6: #1f7078;
+  --grid: #00000030; --wall: #e8a63a; --window: #a5e4ee; --room-ink: #fff3dc; --room-halo: #0a343ca0; --mark: #ffd98a; --cross: #ff8e74; --obj-line: #04202640;
+}
+@media screen {
+  [data-look=felt] body { background-image: var(--fuzz); }
+  [data-look=felt] h1 { font-size: 36px; color: var(--accent); text-shadow: 0 1px 0 #fff6, 0 3px 0 #0003; letter-spacing: .01em; }
+  [data-look=felt] :is(.clue, .memo, .board-frame, dialog, .accuse, button:not(.clue-main, .tick), .message, .picker) { background-image: var(--fuzz); }
+  [data-look=felt] button:not(.clue-main, .tick) { position: relative; padding-inline: 15px; }
+  [data-look=felt] .picker button { padding: 0; }
+  /* Stitches just inside the edge. */
+  [data-look=felt] :is(.clue, button:not(.clue-main, .tick))::after { content: ''; position: absolute; inset: 4px; border: 2px dashed var(--sew); border-radius: calc(var(--radius) - 4px); pointer-events: none; }
+  [data-look=felt] button.round::after { border-radius: 50%; }
+  [data-look=felt] :is(button[aria-pressed=true]:not(.clue-main), button.primary)::after { border-color: #fff9; }
+  [data-look=felt] .languages button { padding: 7px 10px; }
+  [data-look=felt] .board-frame { outline: 2px dashed var(--sew); outline-offset: -7px; padding: 10px; }
+  [data-look=felt] .memo { box-shadow: inset 0 2px 6px #0003; }
+  [data-look=felt] .walls-top { display: block; stroke: #ffe9c4; stroke-width: 3.5; stroke-dasharray: 13 9; stroke-linecap: round; }
+  [data-look=felt][data-theme=dark] .walls-top { stroke: #7a3d10; }
+  [data-look=felt] .obj { filter: drop-shadow(0 4px 2px #0004); }
+  [data-look=felt] .token { filter: drop-shadow(0 4px 2px #0005); }
+  [data-look=felt] .x-mark { stroke-width: 10; } [data-look=felt] .x-mark .outline { stroke: #3a1a14; }
+  [data-look=felt] .clue-main { padding-left: 14px; padding-right: 58px; padding-block: 10px; }
+  /* Clear of the stitches. */
+  [data-look=felt] .tick { right: 18px; }
+  /* A button to sew on: four holes until it's ticked. */
+  [data-look=felt] .tick:not([aria-pressed=true], :hover) { background: radial-gradient(circle at 37% 37%, var(--tick) 0 2px, transparent 2.6px), radial-gradient(circle at 63% 37%, var(--tick) 0 2px, transparent 2.6px), radial-gradient(circle at 37% 63%, var(--tick) 0 2px, transparent 2.6px), radial-gradient(circle at 63% 63%, var(--tick) 0 2px, transparent 2.6px); }
+  [data-look=felt] .clue.selected {
+    background-color: var(--person); color: #43241f; --sew: #fff; --tick: #6d4733; transform: translateY(-3px) rotate(-.6deg); z-index: 1;
+    box-shadow: 0 5px 0 #0004, 0 14px 20px #0006;
+  }
+  [data-look=felt] .clue.selected::after { border-width: 3px; }
+  [data-look=felt] .clue.placed:not(.selected)::after { opacity: .4; }
+}
+
+/* ---------- Haunted: moonlight and candles, gothic letters, silhouettes on the horizon ---------- */
+:root[data-look=haunted] {
+  color-scheme: light; --line: #7b3a1e;
+  --font: 'Alegreya Sans', sans-serif; --font-title: 'Grenze Gotisch Variable', serif; --title-weight: 700;
+  --radius: 13px; --border: 1.5px solid var(--line); --input-border: var(--border);
+  --bg: #f6a04d; --surface: #fff0d2; --ink: #3c1a2b; --soft-ink: #5a2a26;
+  --accent: #6a2a5c; --on-accent: #ffeccb; --accent-soft: #6a2a5c; --on-soft: #ffeccb; --focus: #6a2a5c;
+  --good: #4d8a3a; --good-soft: #d5e6a4; --good-ink: #2c4f1c; --bad: #b8262c; --bad-soft: #f8b9a0; --bad-ink: #6f0f16;
+  --track: #e0b98a; --tick: #b98058; --backdrop: #5b2438bb;
+  --floor-0: #fbdca6; --floor-1: #dbe3b0; --floor-2: #f6c2a4; --floor-3: #d3d6de; --floor-4: #f6e6b4; --floor-5: #dfc6d8; --floor-6: #c6dccf;
+  --pattern: #3c1a2b10; --grid: #3c1a2b1f; --wall: #4a2136; --wall-width: 13; --window: #ffd45e; --room-ink: #4a2136; --room-halo: #fff0d2c0;
+  --mark: #8a1f4d; --cross: #c22a2a; --ping: #c22a2a; --obj-line: #3c1a2b70; --obj-width: 2.5;
+  --shadow-small: inset 0 0 0 3px #fff6, 0 3px 8px #5b243840; --shadow: 0 0 0 4px #fff0d2, 0 0 0 6px var(--line), 0 18px 34px #5b243870;
+  --sky: linear-gradient(#f9c667, #f2914c 60%, #c9553f);
+}
+:root[data-look=haunted][data-theme=dark] {
+  color-scheme: dark; --line: #d99a52;
+  --bg: #1c1b2e; --surface: #2b2740; --ink: #ffeed3; --soft-ink: #d3b3a5;
+  --accent: #ff9b3d; --on-accent: #3a1605; --accent-soft: #ff9b3d; --on-soft: #3a1605; --focus: #b7f06a;
+  --good: #a5dc5c; --good-soft: #3f5a2c; --good-ink: #eaffcb; --bad: #ff7a5c; --bad-soft: #7b2430; --bad-ink: #ffe0d3;
+  --track: #15131f; --tick: #a07a6a; --backdrop: #0b0a14cc;
+  --floor-0: #594848; --floor-1: #3d5148; --floor-2: #623d47; --floor-3: #3b4866; --floor-4: #5c533c; --floor-5: #4f3c61; --floor-6: #32525a;
+  --pattern: #ffeed30a; --grid: #0b0a1445; --wall: #0f0d18; --window: #ffc54a; --room-ink: #ffe2b4; --room-halo: #1c1b2ec0; --mark: #ffcf6e; --cross: #ff7a5c; --obj-line: #0f0d18a0;
+  --shadow-small: inset 0 0 14px #ff9b3d1c, 0 3px 9px #0007; --shadow: 0 0 0 4px #1c1b2e, 0 0 0 6px var(--line), 0 0 46px #ff9b3d40;
+  --sky: radial-gradient(circle at var(--moon, 51%) 36px, #fff3cf 0 22px, #ffe7a84d 24px, transparent 120px), linear-gradient(#141a33, #38264f 55%, #8a3b48 88%, #c96a3e);
+}
+@media screen {
+  [data-look=haunted] body { background: var(--sky) fixed; }
+  /* The house on the hill, with somebody still awake. */
+  [data-look=haunted] body::before { content: ''; position: absolute; inset: auto 0 0; height: 300px; z-index: -1; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='300'%3E%3Cpath fill='%2315101f' d='M0 300V240Q180 200 380 235T760 215L820 205V120l-14 0 34-60 34 60h-12V160h50V96h-12l42-76 42 76h-12v64h60v-24h-10l30-48 30 48h-10V210Q1200 200 1400 240V300ZM90 226l6-80-30-34 34 20 4-44 10 50 34-26-32 44 4 72Z'/%3E%3Cpath fill='%23ffc54a' d='M832 130h16v24h-16zM946 112h16v28h-16zM880 176h14v20h-14zM990 178h14v20h-14zM1024 150h12v18h-12z'/%3E%3Cpath fill='%2315101f' d='M520 90q14-18 26-4q6-8 12 0q12-14 26 4q-14-4-20 6q-6-6-12 6q-6-12-12-6q-6-10-20-6zM640 40q10-13 19-3q4-6 8 0q9-10 19 3q-10-3-14 4q-5-4-9 4q-4-8-9-4q-4-7-14-4z'/%3E%3C/svg%3E") bottom center / 1400px 300px repeat-x; }
+  /* No gap for the moon in the header of a narrow window. */
+  @media (max-width: 1300px) { [data-look=haunted] { --moon: -200px; } }
+  [data-look=haunted] body { position: relative; min-height: 100vh; padding-bottom: 250px; }
+  [data-look=haunted] h1 { font-size: 46px; line-height: .9; }
+  [data-look=haunted][data-theme=dark] h1 { color: #ffc983; text-shadow: 0 0 22px #ff9b3d90; }
+  [data-look=haunted] .case h2 { font-size: 30px; }
+  [data-look=haunted] button { font-weight: 700; }
+  [data-look=haunted] .patterns { display: block; } [data-look=haunted] pattern { fill: var(--pattern); }
+  [data-look=haunted] .pattern-2 { fill: url(#floor-planks); }
+  /* Corners cut like an old label; plain round where the browser can't. */
+  [data-look=haunted] :is(button:not(.round, .tick, .clue-main), .clue, .memo, .board-frame, dialog, .message) { corner-shape: scoop; }
+  /* Small buttons get small corners, and the flags are as round as the button next to them. */
+  [data-look=haunted] button:not(.round, .tick, .clue-main) { border-radius: 7px; }
+  [data-look=haunted] .languages { gap: 7px; }
+  [data-look=haunted] .top .languages button { width: 42px; height: 42px; padding: 0; border-radius: 50%; corner-shape: round; }
+  [data-look=haunted] .board-frame { background: #2a1a2c; }
+  [data-look=haunted] :is(.line-number) { fill: #f3cf9b; } [data-look=haunted] .note.head { fill: #ffcf6e; }
+  [data-look=haunted] .window-pane { filter: drop-shadow(0 0 7px #ffb52e); }
+  [data-look=haunted] .clue-main b { font-size: 1.4em; line-height: 1; font-weight: 650; }
+  [data-look=haunted] .avatar .initial { font-family: var(--font-title); font-size: 42px; }
+  [data-look=haunted] .clue { background-image: linear-gradient(160deg, #ffffff12, transparent 55%); }
+  [data-look=haunted] :is(button[aria-pressed=true]:not(.clue-main, .tick), button.primary) { background: linear-gradient(color-mix(in oklab, var(--accent) 82%, #ffe9a8), var(--accent)); }
+  [data-look=haunted][data-theme=dark] :is(button[aria-pressed=true]:not(.clue-main, .tick)) { box-shadow: 0 0 18px #ff9b3d90; }
+  [data-look=haunted] .clue.selected {
+    background: radial-gradient(120% 160% at 12% 50%, #fff6cf, var(--person) 48%, color-mix(in oklab, var(--person) 78%, #7a2a1a)); color: #3a1626; border: 2.5px solid #fff3cf; z-index: 1;
+    box-shadow: 0 0 0 2.5px var(--accent), 0 0 30px 5px color-mix(in srgb, var(--person) 75%, #ff9b3d); animation: candle 2.6s ease-in-out infinite;
+  }
+  @keyframes candle { 0%, 100% { filter: brightness(1); } 35% { filter: brightness(1.06); } 50% { filter: brightness(.97); } 70% { filter: brightness(1.05); } }
+}
+
+/* ---------- All of the looks above, except Stickers ---------- */
+@media screen {
+  /* The figure has the same colour as its selected card. */
+  :root:not([data-look=stickers]) .clue.selected .avatar .body { stroke: #0006; stroke-width: 3.5; }
+  /* Ticks on a coloured, selected card. */
+  :is([data-look=arcade], [data-look=candy], [data-look=chalk], [data-look=haunted]) .clue.selected .tick:not([aria-pressed=true]) { border-color: #4a305099; }
+  @media (min-width: 1081px) and (max-height: 860px) {
+    [data-look=arcade] .clues { gap: 11px; }
+    [data-look=felt] .clue-main { padding-block: 6px; }
+    [data-look=haunted] .people :is(.clues, .memo) { font-size: 15.5px; }
+  }
+}

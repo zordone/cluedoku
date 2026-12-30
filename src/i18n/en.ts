@@ -152,8 +152,8 @@ export const en = {
   line: (axis: Axis, n: number): string => `${axis === 'row' ? 'Row' : 'Column'} ${n}`,
   crossedOut: 'crossed out',
 
-  designConcept: 'Design concept',
-  looks: { dollhouse: 'Dollhouse', stickers: 'Sticker book', toybox: 'Toy box' },
+  look: 'Look',
+  looks: { stickers: 'Stickers', arcade: 'Arcade', candy: 'Candy', chalk: 'Chalk', felt: 'Felt', haunted: 'Haunted' },
   language: 'Language',
   toLight: 'Switch to light mode',
   toDark: 'Switch to dark mode',

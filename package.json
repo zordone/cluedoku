@@ -18,8 +18,14 @@
   },
   "dependencies": {
     "@fontsource-variable/baloo-2": "^6.0.1",
+    "@fontsource-variable/dynapuff": "^6.0.0",
+    "@fontsource-variable/grandstander": "^6.0.1",
+    "@fontsource-variable/grenze-gotisch": "^6.0.1",
     "@fontsource-variable/nunito": "^6.0.1",
-    "@fontsource-variable/quicksand": "^6.0.1",
+    "@fontsource-variable/playpen-sans": "^6.0.0",
+    "@fontsource/alegreya-sans": "^6.0.1",
+    "@fontsource/jersey-20": "^6.0.0",
+    "@fontsource/press-start-2p": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
