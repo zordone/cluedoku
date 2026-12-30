@@ -73,7 +73,6 @@ export interface Rating {
   score: number;
   /** Unscaled effort, kept for calibration. */
   raw: number;
-  needsGuessing: boolean;
   /** How often each technique was needed, by technique index. */
   techniques: number[];
 }
@@ -81,7 +80,6 @@ export interface Rating {
 export interface Puzzle {
   seed: string;
   target: number;
-  allowGuessing: boolean;
   scene: Scene;
   people: Person[];
   /** Statements for each of the 8 suspects. */

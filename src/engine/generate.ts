@@ -2,7 +2,8 @@ import {
   type Candidate, type Geometry, VICTIM_RULE, buildGeometry, trueStatements,
 } from './clues';
 import { type Cell, N, and, cellAt, has, size } from './grid';
-import { rate, toScore } from './rating';
+import { isWithin } from './hints';
+import { WHAT_IF, limitsFor, rate, toScore } from './rating';
 import { Rng } from './rng';
 import { generateScene } from './scene';
 import { buildProblem, solve } from './solver';
@@ -12,7 +13,6 @@ export interface Settings {
   seed: string;
   /** 0-100 */
   difficulty: number;
-  allowGuessing: boolean;
 }
 
 /** Search budget. Counted in attempts rather than time, so a seed always gives the same puzzle. */
@@ -22,6 +22,10 @@ const TRIES_PER_SCENE = 700;
 const MAX_NODES = 150;
 /** How far off target is fine for the first scene. Grows with every further scene tried. */
 const GOOD_ENOUGH = 2.5;
+/** How far off target each "what if" round is worth that should be there but isn't. */
+const MISSING_COST = 8;
+/** What a unique puzzle costs at least, if it needs more "what if" than its difficulty allows. */
+const OVER_LIMITS = 500;
 
 /** Stored in puzzles as they are here. Other languages map them, see src/i18n. */
 export const NAMES: Record<string, { he: string[]; she: string[] }> = {
@@ -109,6 +113,7 @@ interface Best { cost: number; scene: Scene; solution: Cell[]; clues: Statement[
 
 /** Hill climbing: keep changing one suspect's card, first towards uniqueness, then towards the target. */
 const searchClues = (rng: Rng, g: Geometry, solution: Cell[], settings: Settings, tolerance: number): Best | null => {
+  const limits = limitsFor(settings.difficulty);
   // Positive when aiming for easy puzzles: favours clues that leave few cells.
   const bias = settings.difficulty < 50 ? (50 - settings.difficulty) / 60 : (50 - settings.difficulty) / 200;
   const pools = Array.from({ length: SUSPECTS }, (_, p) => {
@@ -144,39 +149,42 @@ const searchClues = (rng: Rng, g: Geometry, solution: Cell[], settings: Settings
     // The number of solutions only matters while still searching for a unique puzzle.
     const found = solve(problem, mustBeUnique ? 2 : 12, MAX_NODES)?.length ?? 13;
     if (found !== 1) return { cost: 1000 + found * 10, rating: null };
-    const rating = rate(problem, solution, !settings.allowGuessing);
-    const forbidden = rating.needsGuessing && !settings.allowGuessing;
-    return {
-      cost: Math.abs(toScore(rating.raw) - settings.difficulty) + stylePenalty(cards) + (forbidden ? 500 : 0),
-      rating: forbidden ? null : rating,
-    };
+    const rating = rate(problem, limits);
+    if (typeof rating === 'number') return { cost: OVER_LIMITS + rating * 5 + stylePenalty(cards), rating: null };
+    const missing = Math.max(0, limits.wanted - rating.techniques[WHAT_IF]);
+    return { cost: Math.abs(toScore(rating.raw) - settings.difficulty) + stylePenalty(cards) + missing * MISSING_COST, rating };
   };
 
   let cards = Array.from({ length: SUSPECTS }, (_, p) => drawCard(p));
   let current = evaluate(cards, false);
-  let best: Best | null = null;
+  /** Each one better than the one before. */
+  const found: Best[] = [];
+  // The rating only estimates how long the "what if" chains are. Checking them is slow, so do it as rarely as possible.
+  const isFine = ({ clues, rating }: Best) => !rating.techniques[WHAT_IF] || isWithin({ scene: g.scene, clues }, limits);
   for (let i = 0; i < TRIES_PER_SCENE; i++) {
-    if (current.rating && (!best || current.cost < best.cost)) {
-      best = {
+    if (current.rating && current.cost < (found.at(-1)?.cost ?? Infinity)) {
+      const better: Best = {
         cost: current.cost, scene: g.scene, solution, rating: current.rating,
         clues: cards.map((card) => card.map((x) => x.statement)),
       };
-      if (best.cost <= tolerance) break;
+      if (better.cost > tolerance) found.push(better);
+      else if (isFine(better)) return better;
+      else current = { cost: OVER_LIMITS, rating: null };
     }
     const p = rng.int(SUSPECTS);
     const next = cards.slice();
     next[p] = drawCard(p);
     const result = evaluate(next, current.cost < 1000);
-    if (result.cost <= current.cost || (result.cost < 500 && rng.chance(Math.exp((current.cost - result.cost) / 1.5)))) {
+    if (result.cost <= current.cost || (result.cost < OVER_LIMITS && rng.chance(Math.exp((current.cost - result.cost) / 1.5)))) {
       cards = next;
       current = result;
     }
   }
-  return best;
+  return found.reverse().find(isFine) ?? null;
 };
 
 export const generatePuzzle = (settings: Settings, onProgress?: (fraction: number) => void): Puzzle => {
-  const rng = new Rng(`${settings.seed}|${settings.difficulty}|${settings.allowGuessing}`);
+  const rng = new Rng(`${settings.seed}|${settings.difficulty}`);
   const people = generatePeople(rng);
   let best: Best | null = null;
   // Keep going past the budget only in the unlikely case that nothing valid was found at all.
@@ -194,7 +202,7 @@ export const generatePuzzle = (settings: Settings, onProgress?: (fraction: numbe
   const murderer = Array.from({ length: PEOPLE }, (_, p) => p)
     .find((p) => p !== VICTIM && scene.roomOf[solution[p]] === scene.roomOf[solution[VICTIM]])!;
   return {
-    seed: settings.seed, target: settings.difficulty, allowGuessing: settings.allowGuessing,
+    seed: settings.seed, target: settings.difficulty,
     scene, people, clues, solution, murderer, rating,
   };
 };

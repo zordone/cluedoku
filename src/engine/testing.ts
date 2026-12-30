@@ -3,7 +3,8 @@ import { TEXTS } from '../i18n';
 import { type Prim, allPrims, buildGeometry, holds } from './clues';
 import { type Cell, CELLS, colOf, has, rowOf } from './grid';
 import { generatePuzzle } from './generate';
-import { type Axis, type Finding, type Reason, placeNext } from './hints';
+import { type Axis, type Finding, type Reason, isWithin, placeNext } from './hints';
+import { WHAT_IF, limitsFor } from './rating';
 import { buildProblem, solve } from './solver';
 import { PEOPLE, type Puzzle, VICTIM } from './types';
 
@@ -61,13 +62,16 @@ export const expectValid = (puzzle: Puzzle, plainCheck: boolean): void => {
   expect(solve(buildProblem(g, prims), 2)).toEqual([solution]);
   if (plainCheck) expect(countPlainly(puzzle)).toBe(1);
 
-  if (!puzzle.allowGuessing) expect(rating.needsGuessing).toBe(false);
+  // Never more trial and error than the difficulty allows.
+  const limits = limitsFor(puzzle.target);
+  expect(rating.techniques[WHAT_IF]).toBeLessThanOrEqual(limits.rounds);
+  expect(isWithin(puzzle, limits)).toBe(true);
   expect(Math.abs(rating.score - puzzle.target)).toBeLessThanOrEqual(8);
 };
 
-export const checkBatch = (difficulty: number, allowGuessing: boolean, count: number, plainCheck = true): void => {
+export const checkBatch = (difficulty: number, count: number, plainCheck = true): void => {
   for (let i = 0; i < count; i++) {
-    expectValid(generatePuzzle({ seed: `test-${i}`, difficulty, allowGuessing }), plainCheck);
+    expectValid(generatePuzzle({ seed: `test-${i}`, difficulty }), plainCheck);
   }
 };
 
@@ -149,7 +153,10 @@ export const checkHints = (puzzle: Puzzle): void => {
           for (const x of [r, ...r.type === 'whatIf' ? r.then : []]) expect(text.hintText(x, puzzle)).not.toMatch(/undefined|NaN|\[object/);
         }
       }
-      if (!puzzle.allowGuessing) expect(reasons.some((r) => r.type === 'try')).toBe(false);
+      for (const r of reasons) {
+        expect(r.type).not.toBe('try');
+        if (r.type === 'whatIf') expect(r.then.length).toBeLessThanOrEqual(limitsFor(puzzle.target).steps);
+      }
     };
     for (const step of steps) {
       expect(step.about).toBe(person);

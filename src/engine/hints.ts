@@ -125,21 +125,19 @@ const add = (s: State, entry: Entry): boolean => {
   return true;
 };
 
-/** A deduction that rules out all of `out` for the same reason, separately for each person. `because` are the ruled out spots it relies on. */
-const deduce = (s: State, reason: Reason, out: Spot[], because: Spot[]): boolean => {
-  if (allOut(s.can, out)) return false;
-  const cells = new Map<PersonId, Cell[]>();
-  for (const [p, c] of out) {
-    const mine = cells.get(p);
-    if (mine) mine.push(c);
-    else cells.set(p, [c]);
-  }
+/**
+ * A deduction that rules out all these cells for all these people for the same reason, separately for each person.
+ * `relyOn` gives the ruled out spots it relies on. Most calls have nothing new to rule out, so it's only worked out if needed.
+ */
+const deduce = (s: State, reason: Reason, people: PersonId[], cells: Cell[], relyOn: () => Spot[] = () => []): boolean => {
+  if (!people.some((p) => cells.some((c) => s.can[p * CELLS + c]))) return false;
+  const because = relyOn();
   const applies = (can: Uint8Array) => {
     const all = allOut(can, because);
     return () => all;
   };
   const focus = () => ({ reason, because });
-  return [...cells].map(([about, mine]) => add(s, { about, reason, out: mine, applies, focus })).some(Boolean);
+  return people.map((about) => add(s, { about, reason, out: cells, applies, focus })).some(Boolean);
 };
 
 const othersThan = (p: PersonId) => ALL_PEOPLE.filter((q) => q !== p);
@@ -152,8 +150,8 @@ const findClash = (s: State): { clash: Clash; because: Spot[] } | null => {
   }
   for (const axis of AXES) {
     for (const line of LINES) {
-      const all = spots(ALL_PEOPLE, LINE_CELLS[axis][line]);
-      if (!all.some(([p, c]) => s.can[p * CELLS + c])) return { clash: { type: 'emptyLine', axis, line }, because: all };
+      const cells = LINE_CELLS[axis][line];
+      if (!ALL_PEOPLE.some((p) => cells.some((c) => s.can[p * CELLS + c]))) return { clash: { type: 'emptyLine', axis, line }, because: spots(ALL_PEOPLE, cells) };
     }
   }
   return null;
@@ -179,18 +177,18 @@ const roomDeduction = (s: State, g: Geometry, clues: Clue[]): boolean => {
         const open = rest.filter((q) => canBeIn(q, room) && !definite.includes(q));
         const wanted = clue.count - 1;
         if (definite.length > wanted) {
-          return deduce(s, { type: 'notInRoom', p, clue: said, room, because: 'many' }, spots([p], inside[room]), spots(definite.slice(0, wanted + 1), outside[room]));
+          return deduce(s, { type: 'notInRoom', p, clue: said, room, because: 'many' }, [p], inside[room], () => spots(definite.slice(0, wanted + 1), outside[room]));
         }
         if (definite.length + open.length < wanted) {
-          return deduce(s, { type: 'notInRoom', p, clue: said, room, because: 'few' }, spots([p], inside[room]), spots(never, inside[room]));
+          return deduce(s, { type: 'notInRoom', p, clue: said, room, because: 'few' }, [p], inside[room], () => spots(never, inside[room]));
         }
         if (!sure || !open.length) continue;
         if (definite.length === wanted) {
-          return deduce(s, { type: 'roomFull', p, clue: said, room, count: clue.count }, spots(open, inside[room]), spots([p, ...definite], outside[room]));
+          return deduce(s, { type: 'roomFull', p, clue: said, room, count: clue.count }, open, inside[room], () => spots([p, ...definite], outside[room]));
         }
         if (definite.length + open.length === wanted) {
-          return deduce(s, { type: 'roomNeeds', p, clue: said, room, who: [...definite, ...open].sort((a, b) => a - b) }, spots(open, outside[room]),
-            [...spots([p], outside[room]), ...spots(never, inside[room])]);
+          return deduce(s, { type: 'roomNeeds', p, clue: said, room, who: [...definite, ...open].sort((a, b) => a - b) }, open, outside[room],
+            () => [...spots([p], outside[room]), ...spots(never, inside[room])]);
         }
       } else {
         const rightIn = (r: number) => inside[r].filter((c) => has(clue.mask, c));
@@ -211,8 +209,8 @@ const roomDeduction = (s: State, g: Geometry, clues: Clue[]): boolean => {
         }
         if (partners.length === 1 && sure) {
           const who = partners[0];
-          if (deduce(s, { type: 'partner', p, clue: said, who }, spots([who], ALL_CELLS.filter((c) => !right.includes(c))),
-            [...spots([p], outside[room]), ...spots(rest.filter((q) => q !== who), right)])) return true;
+          if (deduce(s, { type: 'partner', p, clue: said, who }, [who], ALL_CELLS.filter((c) => !right.includes(c)),
+            () => [...spots([p], outside[room]), ...spots(rest.filter((q) => q !== who), right)])) return true;
         }
       }
     }
@@ -233,10 +231,10 @@ const groupDeduction = (s: State, sets: number[][]): boolean => {
       const lines = LINES.filter((l) => set.some((p) => linesOf[p].includes(l)));
       const rest = (group: number[]) => ALL_PEOPLE.filter((p) => !group.includes(p));
       if (lines.length === size
-        && deduce(s, { type: 'groupFills', who: set, axis, lines }, spots(rest(set), cellsIn(lines)), spots(set, cellsOut(lines)))) return true;
+        && deduce(s, { type: 'groupFills', who: set, axis, lines }, rest(set), cellsIn(lines), () => spots(set, cellsOut(lines)))) return true;
       const who = ALL_PEOPLE.filter((p) => set.some((l) => linesOf[p].includes(l)));
       if (who.length === size
-        && deduce(s, { type: 'groupOnly', who, axis, lines: set }, spots(who, cellsOut(set)), spots(rest(who), cellsIn(set)))) return true;
+        && deduce(s, { type: 'groupOnly', who, axis, lines: set }, who, cellsOut(set), () => spots(rest(who), cellsIn(set)))) return true;
     }
   }
   for (const axis of AXES) {
@@ -246,8 +244,8 @@ const groupDeduction = (s: State, sets: number[][]): boolean => {
       const inCrossing = (c: Cell) => crossing.includes(lineOf(other(axis), c));
       const inSet = (c: Cell) => set.includes(lineOf(axis, c));
       if (deduce(s, { type: 'crossing', axis, lines: set, crossing },
-        spots(ALL_PEOPLE, ALL_CELLS.filter((c) => inCrossing(c) && !inSet(c))),
-        spots(ALL_PEOPLE, ALL_CELLS.filter((c) => inSet(c) && !inCrossing(c))))) return true;
+        ALL_PEOPLE, ALL_CELLS.filter((c) => inCrossing(c) && !inSet(c)),
+        () => spots(ALL_PEOPLE, ALL_CELLS.filter((c) => inSet(c) && !inCrossing(c))))) return true;
     }
   }
   return false;
@@ -349,7 +347,7 @@ const pairDeduction = (s: State, g: Geometry, clues: Clue[], placed: boolean): b
 const advance = (s: State, g: Geometry, clues: Clue[]): boolean => {
   for (const clue of clues) {
     if (clue.t === 'cells' && deduce(s, { type: 'clue', p: clue.p, clue: clue.said },
-      spots([clue.p], ALL_CELLS.filter((c) => !has(clue.mask, c))), [])) return true;
+      [clue.p], ALL_CELLS.filter((c) => !has(clue.mask, c)))) return true;
   }
   for (const p of ALL_PEOPLE) {
     if (s.at[p] !== null) continue;
@@ -371,26 +369,26 @@ const advance = (s: State, g: Geometry, clues: Clue[]): boolean => {
   }
   for (const clue of clues) {
     if (clue.t === 'others' && deduce(s, { type: 'onlyOne', p: clue.p, clue: clue.said },
-      spots(othersThan(clue.p), ALL_CELLS.filter((c) => has(clue.mask, c))), [])) return true;
+      othersThan(clue.p), ALL_CELLS.filter((c) => has(clue.mask, c)))) return true;
   }
   if (pairDeduction(s, g, clues, true)) return true;
   for (const p of ALL_PEOPLE) {
     const cells = cellsFor(s, p);
-    if (cells.length === 1 && deduce(s, { type: 'sure', p, cell: cells[0] }, spots(othersThan(p), sameLines(cells[0])), spots([p], ALL_CELLS))) return true;
+    if (cells.length === 1 && deduce(s, { type: 'sure', p, cell: cells[0] }, othersThan(p), sameLines(cells[0]), () => spots([p], ALL_CELLS))) return true;
   }
   for (const axis of AXES) {
     for (const p of ALL_PEOPLE) {
       const lines = new Set(cellsFor(s, p).map((c) => lineOf(axis, c)));
       if (lines.size !== 1) continue;
       const [line] = lines;
-      if (deduce(s, { type: 'line', p, axis, line }, spots(ALL_PEOPLE.filter((q) => q !== p), LINE_CELLS[axis][line]),
-        spots([p], ALL_CELLS.filter((c) => lineOf(axis, c) !== line)))) return true;
+      if (deduce(s, { type: 'line', p, axis, line }, othersThan(p), LINE_CELLS[axis][line],
+        () => spots([p], ALL_CELLS.filter((c) => lineOf(axis, c) !== line)))) return true;
     }
     for (const line of LINES) {
       const who = ALL_PEOPLE.filter((p) => LINE_CELLS[axis][line].some((c) => s.can[p * CELLS + c]));
       if (who.length === 1 && deduce(s, { type: 'onlyInLine', p: who[0], axis, line },
-        spots(who, ALL_CELLS.filter((c) => lineOf(axis, c) !== line)),
-        spots(ALL_PEOPLE.filter((q) => q !== who[0]), LINE_CELLS[axis][line]))) return true;
+        who, ALL_CELLS.filter((c) => lineOf(axis, c) !== line),
+        () => spots(othersThan(who[0]), LINE_CELLS[axis][line]))) return true;
     }
   }
   if (pairDeduction(s, g, clues, false)) return true;
@@ -474,34 +472,49 @@ const shorten = (start: Uint8Array, entries: Entry[], goal: Goal) => {
 
 interface Refuted { cell: Cell; then: Reason[]; clash: Clash; because: Spot[] }
 
-/** What goes wrong when p is in this cell, or null if nothing does as far as the deductions above can tell. */
-const refute = (s: State, g: Geometry, clues: Clue[], p: PersonId, cell: Cell, short: boolean): Refuted | null => {
+/** What goes wrong when p is in this cell, or null if nothing does as far as the deductions above can tell. Only looks for a shorter chain if it's longer than `fine`, as that is slow. */
+const refute = (s: State, g: Geometry, clues: Clue[], p: PersonId, cell: Cell, fine = 0): Refuted | null => {
   const t: State = { ...s, can: s.can.slice(), log: [] };
   const start: Reason = { type: 'sure', p, cell };
-  deduce(t, start, [...spots([p], ALL_CELLS.filter((c) => c !== cell)), ...spots(othersThan(p), sameLines(cell))], []);
+  deduce(t, start, [p], ALL_CELLS.filter((c) => c !== cell));
+  deduce(t, start, othersThan(p), sameLines(cell));
   let found = findClash(t);
   while (!found && advance(t, g, clues)) found = findClash(t);
   if (!found) return null;
   const { clash, because } = found;
-  const { used, given } = (short ? shorten : trim)(s.can, t.log, (can) => (allOut(can, because) ? because : null))!;
-  return { cell, clash, because: given, then: [...new Set(used.map((x) => x.reason))].filter((r) => r !== start) };
+  const goal: Goal = (can) => (allOut(can, because) ? because : null);
+  const thenOf = (used: Used[]) => [...new Set(used.map((x) => x.reason))].filter((r) => r !== start);
+  let { used, given } = trim(s.can, t.log, goal)!;
+  if (thenOf(used).length > fine) ({ used, given } = shorten(s.can, used.map((x) => x.entry), goal));
+  return { cell, clash, because: given, then: thenOf(used) };
 };
 
-/** Try out one person's cells: whoever ends up with the fewest cells, by the shortest reasoning. */
+/** Chains up to this length are easy enough to follow. */
+const EASY_STEPS = 3;
+
+/**
+ * Try out one person's cells: whoever ends up with the fewest cells, by the shortest reasoning.
+ * Longer chains only count if there is nothing shorter anywhere. Returns whether anything breaks.
+ */
 const whatIfDeduction = (s: State, g: Geometry, clues: Clue[]): boolean => {
+  const people = ALL_PEOPLE.map((p) => ({ p, cells: cellsFor(s, p) })).filter(({ cells }) => cells.length > 1);
+  const tryAll = (fine: number) => people.map(({ p, cells }) => ({ p, cells, all: cells.map((c) => refute(s, g, clues, p, c, fine)).filter((x) => x !== null) }));
+  const shortest = (list: ReturnType<typeof tryAll>) => Math.min(...list.flatMap(({ all }) => all.map((x) => x.then.length)));
+  let tried = tryAll(Infinity);
+  // Most of the time there is an easy one right away.
+  if (shortest(tried) > EASY_STEPS) tried = tryAll(EASY_STEPS);
+  const longest = Math.max(EASY_STEPS, shortest(tried));
   let best: { p: PersonId; refuted: Refuted[]; cost: number } | null = null;
-  for (const p of ALL_PEOPLE) {
-    if (s.at[p] !== null) continue;
-    const cells = cellsFor(s, p);
-    const refuted = cells.map((c) => refute(s, g, clues, p, c, false)).filter((x) => x !== null);
+  for (const { p, cells, all } of tried) {
+    const refuted = all.filter((x) => x.then.length <= longest);
     if (!refuted.length) continue;
     const cost = refuted.reduce((sum, x) => sum + 1 + x.then.length, 0) + (cells.length - refuted.length - 1) * 100;
     if (!best || cost < best.cost) best = { p, refuted, cost };
   }
   if (!best) return false;
-  const { p } = best;
+  const { p, refuted } = best;
   const groups = new Map<string, Refuted[]>();
-  for (const x of best.refuted.map(({ cell }) => refute(s, g, clues, p, cell, true)!)) {
+  for (const x of refuted.map(({ cell }) => refute(s, g, clues, p, cell)!)) {
     const key = JSON.stringify([x.clash, x.then]);
     groups.set(key, [...groups.get(key) ?? [], x]);
   }
@@ -589,28 +602,51 @@ const arrange = (start: Uint8Array, { person, used }: Proof): HintStep[] => {
   return steps;
 };
 
+const cluesOf = (g: Geometry, { clues }: Pick<Puzzle, 'clues'>): Clue[] => [
+  ...clues.flatMap((clue, p) => clue.flatMap((said) => compile(g, p, said).map((x) => ({ ...x, said })))),
+  { ...VICTIM_RULE, said: null },
+];
+const startWith = (g: Geometry, at: readonly (Cell | null)[], skip: string[] = []): State => {
+  const can = new Uint8Array(PEOPLE * CELLS);
+  for (const [p, c] of spots(ALL_PEOPLE, ALL_CELLS)) can[p * CELLS + c] = has(g.free, c) && (at[p] === null || at[p] === c) ? 1 : 0;
+  return { can, at, skip: new Set(skip), log: [] };
+};
+
+/** Can the puzzle be solved with this many rounds of "what if", and chains of this length? */
+export const isWithin = (puzzle: Pick<Puzzle, 'scene' | 'clues'>, limits: { rounds: number; steps: number }): boolean => {
+  const g = buildGeometry(puzzle.scene);
+  const clues = cluesOf(g, puzzle);
+  const s = startWith(g, ALL_PEOPLE.map(() => null));
+  for (let rounds = 0; ; rounds++) {
+    while (advance(s, g, clues));
+    const open = ALL_PEOPLE.filter((p) => cellsFor(s, p).length > 1).sort((a, b) => cellsFor(s, a).length - cellsFor(s, b).length);
+    if (!open.length) return true;
+    if (rounds === limits.rounds) return false;
+    const isOut = open.some((p) => {
+      const out = cellsFor(s, p).filter((c) => (refute(s, g, clues, p, c, limits.steps)?.then.length ?? Infinity) <= limits.steps);
+      for (const c of out) s.can[p * CELLS + c] = 0;
+      return out.length > 0;
+    });
+    if (!isOut) return false;
+  }
+};
+
 /** The person who is easiest to place next, and why they go there. `at` must be right, and not complete. */
 export const placeNext = (puzzle: Puzzle, at: readonly (Cell | null)[]): Placement => {
   const g = buildGeometry(puzzle.scene);
-  const clues: Clue[] = [
-    ...puzzle.clues.flatMap((clue, p) => clue.flatMap((said) => compile(g, p, said).map((x) => ({ ...x, said })))),
-    { ...VICTIM_RULE, said: null },
-  ];
+  const clues = cluesOf(g, puzzle);
   const missing = ALL_PEOPLE.filter((p) => at[p] === null);
   const isKnown = (s: State, p: PersonId) => cellsFor(s, p).length === 1;
-  const begin = (skip: string[]): State => {
-    const s: State = { can: new Uint8Array(PEOPLE * CELLS), at, skip: new Set(skip), log: [] };
-    for (const [p, c] of spots(ALL_PEOPLE, ALL_CELLS)) s.can[p * CELLS + c] = has(g.free, c) && (at[p] === null || at[p] === c) ? 1 : 0;
-    return s;
-  };
+  const begin = (skip: string[]) => startWith(g, at, skip);
 
   const s = begin([]);
   const start = s.can.slice();
   do while (advance(s, g, clues));
   while (!missing.some((p) => isKnown(s, p)) && whatIfDeduction(s, g, clues));
+  // Can only happen with puzzles saved by older versions.
   if (!missing.some((p) => isKnown(s, p))) {
     const p = [...missing].sort((a, b) => cellsFor(s, a).length - cellsFor(s, b).length)[0];
-    deduce(s, { type: 'try', p, cell: puzzle.solution[p] }, spots([p], cellsFor(s, p).filter((c) => c !== puzzle.solution[p])), []);
+    deduce(s, { type: 'try', p, cell: puzzle.solution[p] }, [p], cellsFor(s, p).filter((c) => c !== puzzle.solution[p]));
   }
 
   /** Leave out one thing after the other, as long as that makes it easier. */

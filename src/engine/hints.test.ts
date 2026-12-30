@@ -10,13 +10,13 @@ import { checkHints } from './testing';
 import { PEOPLE, type Puzzle } from './types';
 
 test.each([5, 35, 70])('hints for difficulty %i lead to the solution', (difficulty) => {
-  for (const seed of ['one', 'two', 'three']) checkHints(generatePuzzle({ seed, difficulty, allowGuessing: false }));
+  for (const seed of ['one', 'two', 'three']) checkHints(generatePuzzle({ seed, difficulty }));
 });
 
 test('two conditions in one clue are two steps, each about its own cells', () => {
   let seen = 0;
   for (const seed of ['one', 'two', 'three', 'four']) {
-    const puzzle = generatePuzzle({ seed, difficulty: 20, allowGuessing: false });
+    const puzzle = generatePuzzle({ seed, difficulty: 20 });
     const at: (Cell | null)[] = new Array(PEOPLE).fill(null);
     while (at.includes(null)) {
       const { person, steps } = placeNext(puzzle, at);

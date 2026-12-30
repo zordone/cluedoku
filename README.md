@@ -32,7 +32,7 @@ The clock only starts with your first click on the board, so take your time read
 
 ## Make it yours
 
-- **Easy or fiendish:** choose any difficulty from 0 to 100. Every puzzle has exactly one solution, and you never have to guess unless you allow it.
+- **Easy or fiendish:** choose any difficulty from 0 to 100. Every puzzle has exactly one solution. Up to 50, every step follows from the clues. Above that, you sometimes have to try out a cell to see that it can't work, but never for long.
 - **Seven crime scenes:** a country manor, an office, a seaside hotel, a museum, a theatre, a cruise ship and a hospital.
 - **Challenge a friend:** **Share** gives you a link to the very same puzzle.
 - **Pen and paper:** **Print** puts the puzzle on a single page that's light on ink. The solution is optional.

@@ -12,17 +12,32 @@ export const TECHNIQUES = [
   { name: 'Room occupancy', cost: 5 },
   { name: 'Locked pairs', cost: 9 },
   { name: 'Locked triples', cost: 14 },
-  { name: 'Short "what if"', cost: 16 },
-  { name: 'Guessing', cost: 45 },
+  // Suppose somebody is in a cell, and rule it out if that leads to a contradiction. One round is one person.
+  { name: 'What if', cost: 8 },
 ] as const;
-const WHAT_IF = 5;
-const GUESS = 6;
+export const WHAT_IF = 5;
+/** On top of that, for each cell to try before one breaks. Dead ends are what makes these tedious. */
+const TRY_COST = 0.4;
 
-/** A "what if" counts as short when it breaks within this many passes of the basic techniques. */
-const SHORT_PASSES = 1;
+/** How much "what if" a puzzle can ask for. */
+export interface Limits {
+  /** The most rounds, and how many there should be at least. */
+  rounds: number;
+  wanted: number;
+  /** The longest chain of deductions from a wrong cell to the contradiction. */
+  steps: number;
+}
+/** The first difficulties with short and with longer chains. */
+export const SHORT_FROM = 51;
+export const LONG_FROM = 76;
+export const limitsFor = (difficulty: number): Limits => (difficulty < SHORT_FROM ? { rounds: 0, wanted: 0, steps: 0 } : {
+  rounds: Math.ceil((difficulty - 50) / 10),
+  wanted: Math.floor((difficulty - 50) / 12.5),
+  steps: difficulty < LONG_FROM ? 3 : 5,
+});
 
 /** Raw effort to 0-100, piecewise linear. Measured over a large batch of generated puzzles. */
-const SCALE: [raw: number, score: number][] = [[20, 0], [45, 20], [70, 40], [100, 60], [150, 80], [230, 100]];
+const SCALE: [raw: number, score: number][] = [[20, 0], [45, 20], [57.5, 30], [90, 50], [160, 100]];
 
 /** Not capped at 100, so the generator can tell "just right" from "far too much work". */
 export const toScore = (raw: number): number => {
@@ -35,72 +50,63 @@ export const toScore = (raw: number): number => {
   return 100;
 };
 
-const breaks = (from: Domains, p: number, c: Cell, problem: Problem, deep: boolean): boolean => {
+/** Does putting p in this cell lead to a contradiction within this many passes of the basic techniques? */
+const breaks = (from: Domains, p: number, c: Cell, problem: Problem, passes: number): boolean => {
   const d = from.slice();
   assign(d, p, c);
-  for (let pass = 0; deep || pass < SHORT_PASSES; pass++) {
-    let n = basicPass(d, problem);
-    if (n === 0 && deep) n = lockedGroups(d, 2) || lockedGroups(d, 3);
-    if (n < 0) return true;
-    if (n === 0) return false;
+  for (let pass = 0; pass < passes; pass++) {
+    const n = basicPass(d, problem);
+    if (n <= 0) return n < 0;
   }
   return false;
 };
 
-/** Refute candidates of the person where that is easiest. Returns whether anything was removed. */
-const whatIf = (d: Domains, problem: Problem, deep: boolean): boolean => {
+/** Rule out cells of the person where that is easiest. Returns how many cells it took to try, or 0 if nothing breaks. */
+const whatIf = (d: Domains, problem: Problem, passes: number): number => {
   const order = Array.from({ length: PEOPLE }, (_, p) => p)
     .filter((p) => countOf(d, p) > 1)
     .sort((x, y) => countOf(d, x) - countOf(d, y));
+  let tried = 0;
   for (const p of order) {
-    const broken = cellsOf(d, p).filter((c) => breaks(d, p, c, problem, deep));
+    const cells = cellsOf(d, p);
+    tried += cells.length;
+    const broken = cells.filter((c) => breaks(d, p, c, problem, passes));
     if (broken.length) {
       broken.forEach((c) => removeCell(d, p, c));
-      return true;
+      return tried;
     }
   }
-  return false;
+  return 0;
 };
 
 /**
  * Solve like a person would, always using the easiest technique that makes progress.
- * With `stopAtGuess`, returns as soon as guessing turns out to be necessary (raw is then incomplete).
+ * If that takes more than the limits allow, returns how much is still open instead.
  */
-export const rate = (problem: Problem, solution: readonly Cell[], stopAtGuess = false): Rating => {
+export const rate = (problem: Problem, limits: Limits): Rating | number => {
   const d = problem.start.slice();
   const techniques = TECHNIQUES.map(() => 0);
   // Reading the clues: the more cells a clue leaves open, the more there is to keep track of.
   let raw = 0;
   for (let p = 0; p < SUSPECTS; p++) raw += Math.log2(Math.max(1, countOf(d, p)));
 
+  const direct = [
+    () => singles(d),
+    () => pairClues(d, problem),
+    () => roomClues(d, problem),
+    () => lockedGroups(d, 2),
+    () => lockedGroups(d, 3),
+  ];
   while (!isSolved(d)) {
-    const steps = [
-      () => singles(d),
-      () => pairClues(d, problem),
-      () => roomClues(d, problem),
-      () => lockedGroups(d, 2),
-      () => lockedGroups(d, 3),
-      () => (whatIf(d, problem, false) ? 1 : 0),
-    ];
-    let used = steps.findIndex((step) => step() > 0);
+    let used = direct.findIndex((step) => step() > 0);
     if (used < 0) {
-      used = GUESS;
-      if (stopAtGuess) {
-        techniques[GUESS]++;
-        break;
-      }
-      if (!whatIf(d, problem, true)) {
-        // Not even a full contradiction chain helps: a person would have to pick and hope.
-        const p = Array.from({ length: PEOPLE }, (_, i) => i)
-          .filter((i) => countOf(d, i) > 1)
-          .sort((x, y) => countOf(d, x) - countOf(d, y))[0];
-        assign(d, p, solution[p]);
-        raw += TECHNIQUES[GUESS].cost;
-      }
+      used = WHAT_IF;
+      const tried = techniques[WHAT_IF] < limits.rounds ? whatIf(d, problem, limits.steps > 3 ? 2 : 1) : 0;
+      if (!tried) return Array.from({ length: PEOPLE }, (_, p) => Math.log2(countOf(d, p))).reduce((a, b) => a + b);
+      raw += tried * TRY_COST;
     }
-    // Reusing a hard technique gets a little easier each time.
-    raw += TECHNIQUES[used].cost * (used >= WHAT_IF ? Math.max(0.5, 1 - techniques[used] * 0.1) : 1);
+    raw += TECHNIQUES[used].cost;
     techniques[used]++;
   }
-  return { raw, score: Math.min(100, Math.round(toScore(raw))), needsGuessing: techniques[GUESS] > 0, techniques };
+  return { raw, score: Math.min(100, Math.round(toScore(raw))), techniques };
 };

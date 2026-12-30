@@ -2,13 +2,13 @@ import type { Settings } from './generate';
 
 /**
  * The seed people see: everything it takes to generate a puzzle again, as one code that looks
- * random. Inside are the generator's own seed, the difficulty, the guessing setting, and a check
+ * random. Inside are the generator's own seed, the difficulty, and a check
  * that recognises typos. Changing any of this makes the codes people have already shared useless.
  */
 const CODE_LENGTH = 9;
 const CORE_LENGTH = 6;
 const CODES = 36n ** BigInt(CODE_LENGTH);
-/** Difficulties 0-100, with and without guessing. */
+/** Difficulties 0-100, twice: there used to be a setting for guessing, and codes with it still work. */
 const SETTINGS = 202n;
 /** As many different checks as there is room for. */
 const CHECKS = CODES / (36n ** BigInt(CORE_LENGTH) * SETTINGS);
@@ -34,9 +34,9 @@ const scramble = (n: bigint): bigint => mix(reverse(mix(n)));
 const unscramble = (n: bigint): bigint => unmix(reverse(unmix(n)));
 
 /** Puzzles saved before there were codes can have another kind of seed. Those stay as they are. */
-export const toCode = ({ seed, difficulty, allowGuessing }: Settings): string => {
+export const toCode = ({ seed, difficulty }: Settings): string => {
   if (!isCore(seed)) return seed;
-  const n = (parse(seed) * 101n + BigInt(difficulty)) * 2n + (allowGuessing ? 1n : 0n);
+  const n = (parse(seed) * 101n + BigInt(difficulty)) * 2n;
   return write(scramble(n * CHECKS + checkOf(n)), CODE_LENGTH);
 };
 
@@ -50,7 +50,7 @@ export const fromCode = (text: string): Settings | null => {
   const n = all / CHECKS;
   const core = n / SETTINGS;
   if (all % CHECKS !== checkOf(n) || core >= 36n ** BigInt(CORE_LENGTH)) return null;
-  return { seed: write(core, CORE_LENGTH), difficulty: Number((n % SETTINGS) / 2n), allowGuessing: n % 2n === 1n };
+  return { seed: write(core, CORE_LENGTH), difficulty: Number((n % SETTINGS) / 2n) };
 };
 
 /** Probably meant to be a code, but not a valid one. */

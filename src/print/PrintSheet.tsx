@@ -26,7 +26,7 @@ export const PrintSheet = ({ puzzle, withSolution }: { puzzle: Puzzle; withSolut
       <section className="p-page">
         <header>
           <h1>{t.title(scene.title)}</h1>
-          <p>{t.bands[bandOf(rating.score)]}: {rating.score}{rating.needsGuessing && ` · ${t.needsGuessing}`} · {t.seed}: {codeOf(puzzle)}</p>
+          <p>{t.bands[bandOf(rating.score)]}: {rating.score} · {t.seed}: {codeOf(puzzle)}</p>
         </header>
         <div className="p-top">
           <svg className="p-board" viewBox={BOARD_VIEW}><LineNumbers /><SceneLayer scene={scene} /><RoomNames scene={scene} /></svg>

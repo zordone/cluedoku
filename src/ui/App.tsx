@@ -14,15 +14,15 @@ import { HintDialog } from './HintDialog';
 import { ShareDialog } from './ShareDialog';
 import { UiIcon } from './UiIcon';
 import { type Action, type Game, NOTES_OF, SUSPECT_IDS, findMistakes, isSolvedBy, newGame, useGame, useGenerator, useStored } from './game';
-import { bandOf, codeOf, formatTime, objectsIn } from './labels';
+import { bandOf, codeOf, formatTime, objectsIn, whatIfLevel } from './labels';
 import { seedInUrl } from './share';
 
 type Tool = { kind: 'person'; id: PersonId } | { kind: 'x' } | { kind: 'erase' }
   /** Notes for one person, or ask who on every click. */
   | { kind: 'note'; id: PersonId | null };
-interface Preferences { difficulty: number; allowGuessing: boolean; autoCross: boolean; printSolution: boolean }
+interface Preferences { difficulty: number; autoCross: boolean; printSolution: boolean }
 
-const DEFAULTS: Preferences = { difficulty: 30, allowGuessing: false, autoCross: false, printSolution: false };
+const DEFAULTS: Preferences = { difficulty: 0, autoCross: false, printSolution: false };
 
 const EVERYONE: PersonId[] = [...SUSPECT_IDS, VICTIM];
 
@@ -259,7 +259,6 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
             <h2>{t.title(scene.title)}</h2>
             <p>
               <span>{t.bands[bandOf(rating.score)]}: {rating.score}</span>
-              {rating.needsGuessing && <span>{t.needsGuessing}</span>}
               <span>{t.seed}: <code>{codeOf(puzzle)}</code></span>
               <span className="time">{formatTime(game.seconds)}</span>
             </p>
@@ -348,7 +347,7 @@ export const App = () => {
   const [seed, setSeed] = useState('');
   /** What the typed seed stands for. Its settings go before the player's own. */
   const coded = useMemo(() => fromCode(seed), [seed]);
-  const { difficulty, allowGuessing } = coded ?? prefs;
+  const { difficulty } = coded ?? prefs;
   const [panel, setPanel] = useState<'new' | 'print' | 'share' | null>(null);
   /** The seed of a link that was opened, until that puzzle is there or turned down. */
   const [linked, setLinked] = useState<string | null>(() => {
@@ -362,7 +361,7 @@ export const App = () => {
   const busy = progress !== null;
 
   const start = () => {
-    generate(coded ?? { seed: toCore(seed), difficulty: prefs.difficulty, allowGuessing: prefs.allowGuessing });
+    generate(coded ?? { seed: toCore(seed), difficulty: prefs.difficulty });
     setPanel(null);
     setSeed('');
   };
@@ -380,7 +379,7 @@ export const App = () => {
       setPanel('new');
     }
     // First visit: have a puzzle ready without asking anything.
-    if (!game) generate({ seed: toCore(''), difficulty: prefs.difficulty, allowGuessing: prefs.allowGuessing });
+    if (!game) generate({ seed: toCore(''), difficulty: prefs.difficulty });
   }, []);
   // A page opened with a seed in its address keeps it up to date. Otherwise the address stays clean.
   const [seedShown] = useState(() => seedInUrl(location.search) !== '');
@@ -421,7 +420,7 @@ export const App = () => {
           </div>
         </header>
         {failed && <p className="message bad">{t.failed}</p>}
-        {game && <Play key={`${game.puzzle.seed}-${game.puzzle.target}-${game.puzzle.allowGuessing}`} game={game} dispatch={dispatch} prefs={prefs} setPrefs={setPrefs} />}
+        {game && <Play key={`${game.puzzle.seed}-${game.puzzle.target}`} game={game} dispatch={dispatch} prefs={prefs} setPrefs={setPrefs} />}
         {busy && (
           <div className="busy" role="status">
             <div>
@@ -440,10 +439,7 @@ export const App = () => {
               <input type="range" min="0" max="100" value={difficulty} disabled={!!coded}
                 onChange={(e) => setPrefs({ ...prefs, difficulty: Number(e.target.value) })} />
             </label>
-            <Toggle checked={allowGuessing} disabled={!!coded} onChange={(allowGuessing) => setPrefs({ ...prefs, allowGuessing })}>
-              {t.allowGuessing}
-            </Toggle>
-            <p className="hint">{allowGuessing ? t.guessingOn : t.guessingOff}</p>
+            <p className="hint">{t.whatIfs[whatIfLevel(difficulty)]}</p>
             <label className="seed"><span>{t.seed}</span>
               <input type="text" value={seed} placeholder={t.randomSeed} maxLength={40} onChange={(e) => setSeed(e.target.value)} />
             </label>

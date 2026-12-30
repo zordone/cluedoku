@@ -3,9 +3,9 @@ import type { Settings } from './generate';
 import { fromCode, isMistyped, toCode, toCore } from './seed';
 
 const all: Settings[] = ['000000', 'w4q03b', 'zzzzzz', 'a1b2c3'].flatMap((seed) =>
-  Array.from({ length: 101 }, (_, difficulty) => [false, true].map((allowGuessing) => ({ seed, difficulty, allowGuessing }))).flat());
+  Array.from({ length: 101 }, (_, difficulty) => ({ seed, difficulty })));
 
-test('a code holds the seed, the difficulty and the guessing setting', () => {
+test('a code holds the seed and the difficulty', () => {
   const codes = all.map(toCode);
   expect(codes.map(fromCode)).toEqual(all);
   expect(new Set(codes).size).toBe(all.length);
@@ -14,8 +14,9 @@ test('a code holds the seed, the difficulty and the guessing setting', () => {
 });
 
 test('codes never change, so that shared ones keep working', () => {
-  expect(toCode({ seed: 'w4q03b', difficulty: 0, allowGuessing: false })).toBe('m0zekuexo');
-  expect(toCode({ seed: 'zzzzzz', difficulty: 100, allowGuessing: true })).toBe('0v5jsyjgi');
+  expect(toCode({ seed: 'w4q03b', difficulty: 0 })).toBe('m0zekuexo');
+  // From when there was a setting for guessing.
+  expect(fromCode('0v5jsyjgi')).toEqual({ seed: 'zzzzzz', difficulty: 100 });
 });
 
 test('the settings are not readable: one step of difficulty changes most of the code', () => {
@@ -47,5 +48,5 @@ test('any other text can be a seed too', () => {
   expect(toCore('Birthday')).toBe(toCore(' birthday '));
   expect(toCore('birthday')).not.toBe(toCore('birthdaz'));
   for (const text of ['', 'x', 'birthday', 'árvíztűrő tükörfúrógép']) expect(toCore(text)).toMatch(/^[0-9a-z]{6}$/);
-  expect(toCode({ seed: 'an old one', difficulty: 5, allowGuessing: false })).toBe('an old one');
+  expect(toCode({ seed: 'an old one', difficulty: 5 })).toBe('an old one');
 });
