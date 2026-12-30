@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Puzzle } from '../engine/types';
-import { type Game, newGame, reduce } from './game';
+import { type Game, beatsRecord, newGame, reduce } from './game';
 
 const start = newGame({} as Puzzle);
 const run = (...actions: Parameters<typeof reduce>[1][]): Game => actions.reduce<Game | null>(reduce, start)!;
@@ -61,4 +61,14 @@ test('a double click in notes places somebody for certain, or takes them away, i
   // Somewhere else: they move, and are certain there.
   const moved = [{ ...note, spot: { kind: 'cell', index: 0 } }, { ...settle, cell: 0 }].reduce<Game>((g, a) => reduce(g, a as typeof note)!, placed);
   expect([moved.marks.at[2], moved.marks.ticks[2], moved.marks.notes[0]]).toEqual([0, true, 0]);
+});
+
+test('a record is a harder puzzle than ever, or the same difficulty in less time', () => {
+  const record = { difficulty: 50, seconds: 600 };
+  expect(beatsRecord({ difficulty: 0, seconds: 9999 }, null)).toBe(true);
+  expect(beatsRecord({ difficulty: 51, seconds: 9999 }, record)).toBe(true);
+  expect(beatsRecord({ difficulty: 50, seconds: 599 }, record)).toBe(true);
+  expect(beatsRecord({ difficulty: 50, seconds: 600 }, record)).toBe(false);
+  expect(beatsRecord({ difficulty: 50, seconds: 601 }, record)).toBe(false);
+  expect(beatsRecord({ difficulty: 49, seconds: 1 }, record)).toBe(false);
 });

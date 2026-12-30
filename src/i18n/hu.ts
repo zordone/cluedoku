@@ -478,6 +478,7 @@ export const hu: Text = {
   itWas: (murderer) => `${person(murderer)} volt a gyilkos!`,
   winDetails: (victim, room) =>
     `Kettesben maradt ${withName(person(victim))} ${inRoom(room)}.`,
+  newRecord: 'Új rekord!',
   time: 'Idő',
   samePuzzle: 'Küldd el ezt a kódot egy barátodnak, és ő is ugyanezt a rejtvényt játszhatja.',
   lookAtBoard: 'Vissza a táblához',

@@ -16,6 +16,7 @@ const PATHS = {
   next: 'M9 5l7 7l-7 7',
   link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17',
   search: 'M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 1 0 0-13M15.500 15.500L21 21',
+  trophy: 'M7 3.500h10V10a5 5 0 0 1-10 0ZM7 5.500H3.500V7A4 4 0 0 0 7.300 11M17 5.500h3.500V7a4 4 0 0 1-3.800 4M12 15v5M8 20.500h8',
 } as const;
 
 export const UiIcon = ({ name, size = 20 }: { name: keyof typeof PATHS; size?: number }) => (

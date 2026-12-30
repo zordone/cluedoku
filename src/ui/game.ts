@@ -166,6 +166,24 @@ export const useStored = <T,>(key: string, initial: T | (() => T)) => {
   return [value, setValue] as const;
 };
 
+const RECORD_KEY = 'cluedoku.record.v1';
+
+export interface Win { difficulty: number; seconds: number }
+
+/** Harder than anything solved before, or as hard as the record but faster. */
+export const beatsRecord = (win: Win, record: Win | null): boolean =>
+  !record || win.difficulty > record.difficulty || (win.difficulty === record.difficulty && win.seconds < record.seconds);
+
+/** Keeps this win if it's a new record, and tells whether it was. */
+export const saveIfRecord = ({ difficulty, seconds }: Win): boolean => {
+  let record: Win | null = null;
+  // Read it every time, because it may have changed in another tab.
+  try { record = JSON.parse(localStorage.getItem(RECORD_KEY) ?? 'null') as Win | null; } catch { /* unreadable: start fresh */ }
+  if (!beatsRecord({ difficulty, seconds }, record)) return false;
+  try { localStorage.setItem(RECORD_KEY, JSON.stringify({ difficulty, seconds })); } catch { /* storage full or off */ }
+  return true;
+};
+
 const GAME_KEY = 'cluedoku.game.v1';
 
 export const useGame = () => {

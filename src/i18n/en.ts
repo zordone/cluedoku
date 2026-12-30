@@ -211,6 +211,7 @@ export const en = {
     const where = inRoom(room);
     return `${where.charAt(0).toUpperCase()}${where.slice(1)}, alone with ${victim}.`;
   },
+  newRecord: 'New record!',
   time: 'Time',
   samePuzzle: 'Send this seed to a friend, and they can play the same puzzle.',
   lookAtBoard: 'Look at the board',

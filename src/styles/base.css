@@ -212,6 +212,8 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor:
 .hint-cell.gone path { stroke-width: 9; }
 /* Everything needed to compare results is on here, so it has to stay readable in a screenshot. */
 .win .dialog-body > :not(.confetti) { position: relative; }
+.record { display: flex; align-items: center; gap: 10px; font: var(--title-weight) 22px/1.2 var(--font-title); animation: pop .5s .25s cubic-bezier(.3, 1.8, .5, 1) backwards; }
+.record .ui-icon { fill: #ffc93c; stroke: #a86400; stroke-width: 1.8; }
 .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; width: 100%; }
 .stats > div { flex: 1 1 auto; padding: 10px 12px; border-radius: var(--radius); background: var(--bg); }
 .stats dt { color: var(--soft-ink); font-size: 14px; }

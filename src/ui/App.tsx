@@ -13,7 +13,9 @@ import { Dialog } from './Dialog';
 import { HintDialog } from './HintDialog';
 import { ShareDialog } from './ShareDialog';
 import { UiIcon } from './UiIcon';
-import { type Action, type Game, NOTES_OF, SUSPECT_IDS, findMistakes, isSolvedBy, newGame, useGame, useGenerator, useStored } from './game';
+import {
+  type Action, type Game, NOTES_OF, SUSPECT_IDS, type Win, findMistakes, isSolvedBy, newGame, saveIfRecord, useGame, useGenerator, useStored,
+} from './game';
 import { bandOf, codeOf, formatTime, objectsIn, whatIfLevel } from './labels';
 import { seedInUrl } from './share';
 
@@ -112,7 +114,8 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const [cursor, setCursor] = useState<Cell | null>(null);
   const [wrong, setWrong] = useState<Set<Cell>>(new Set());
   const [message, setMessage] = useState<Message | null>(null);
-  const [celebrate, setCelebrate] = useState(false);
+  /** What the win dialog shows, while it's open. */
+  const [win, setWin] = useState<Win & { isRecord: boolean } | null>(null);
   const [ping, setPing] = useState<Ping | null>(null);
   const blocked = blockedCells(scene);
   const playing = status === 'playing';
@@ -217,7 +220,8 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
     if (isSolvedBy(game, p)) {
       setMessage(null);
       dispatch({ type: 'solved' });
-      setCelebrate(true);
+      const result: Win = { difficulty: rating.score, seconds: game.seconds };
+      setWin({ ...result, isRecord: saveIfRecord(result) });
     } else {
       setMessage({ kind: 'wrongAccusation' });
     }
@@ -317,19 +321,22 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
         </section>
       </main>
       {hinting && <HintDialog puzzle={puzzle} at={playing ? marks.at : null} onClose={() => setHinting(false)} />}
-      <Dialog open={celebrate} onClose={() => setCelebrate(false)} className="win" label={t.solved}>
-        <Confetti />
-        <Avatar person={people[murderer]} id={murderer} size={128} />
-        <h2>{t.itWas(people[murderer].name)}</h2>
-        <p>{t.winDetails(people[VICTIM].name, crimeRoom)}</p>
-        <dl className="stats">
-          <div><dt>{t.time}</dt><dd>{formatTime(game.seconds)}</dd></div>
-          <div><dt>{t.difficulty}</dt><dd>{rating.score}<small>{t.bands[bandOf(rating.score)]}</small></dd></div>
-          <div><dt>{t.seed}</dt><dd><code>{codeOf(puzzle)}</code></dd></div>
-        </dl>
-        <p className="same">{t.samePuzzle}</p>
-        <button className="primary" onClick={() => setCelebrate(false)}>{t.lookAtBoard}</button>
-      </Dialog>
+      {win && (
+        <Dialog open onClose={() => setWin(null)} className="win" label={t.solved}>
+          <Confetti />
+          <Avatar person={people[murderer]} id={murderer} size={128} />
+          <h2>{t.itWas(people[murderer].name)}</h2>
+          <p>{t.winDetails(people[VICTIM].name, crimeRoom)}</p>
+          {win.isRecord && <p className="record"><UiIcon name="trophy" size={34} />{t.newRecord}</p>}
+          <dl className="stats">
+            <div><dt>{t.time}</dt><dd>{formatTime(win.seconds)}</dd></div>
+            <div><dt>{t.difficulty}</dt><dd>{win.difficulty}<small>{t.bands[bandOf(win.difficulty)]}</small></dd></div>
+            <div><dt>{t.seed}</dt><dd><code>{codeOf(puzzle)}</code></dd></div>
+          </dl>
+          <p className="same">{t.samePuzzle}</p>
+          <button className="primary" onClick={() => setWin(null)}>{t.lookAtBoard}</button>
+        </Dialog>
+      )}
     </>
   );
 };
