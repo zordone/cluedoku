@@ -131,7 +131,8 @@ export const en = {
   keys: 'Right-click crosses out a cell. On the board, use the arrow keys, a letter to place that person, '
     + 'Shift and a letter for a note, X to cross out, and Backspace to clear. '
     + 'The check mark next to somebody on the board crosses out the rest of their row and column. '
-    + 'Click the number of a row or column to note who is in it.',
+    + 'Click the number of a row or column to note who is in it. '
+    + 'In Notes, with somebody selected, double-click a cell to place them there for certain, or to take them off again.',
 
   board: 'Puzzle board. Move with the arrow keys, press a letter to place that person, X to cross out.',
   cell: (row: number, col: number): string => `Row ${row}, column ${col}`,

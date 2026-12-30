@@ -35,6 +35,8 @@ export type Action =
   | { type: 'load'; game: Game }
   | { type: 'person'; person: PersonId; cell: Cell }
   | { type: 'note'; person: PersonId; spot: Spot }
+  /** A double click in notes: put the person there for certain, or take them away. Replaces the note of the first click. */
+  | { type: 'settle'; person: PersonId; cell: Cell }
   | { type: 'x'; cell: Cell }
   | { type: 'erase'; spot: Spot }
   | { type: 'undo' } | { type: 'redo' } | { type: 'reset' }
@@ -58,6 +60,23 @@ export const inLineWith = (a: Cell, b: Cell): boolean => a !== b && (rowOf(a) ==
 /** Where the notes of each kind of spot are kept. */
 export const NOTES_OF = { cell: 'notes', row: 'rows', col: 'cols' } as const;
 
+const place = (marks: Marks, person: PersonId, cell: Cell): Marks => {
+  const lift = marks.at[person] === cell;
+  return {
+    ...marks,
+    // Whoever stood there makes room.
+    at: marks.at.map((c, p) => (p === person ? (lift ? null : cell) : c === cell ? null : c)),
+    x: lift ? marks.x : replaceAt(marks.x, cell, false),
+  };
+};
+
+/** Mark a person on the board as certain, which crosses out the rest of their row and column. */
+const tick = (marks: Marks, person: PersonId, cell: Cell): Marks => ({
+  ...marks,
+  ticks: replaceAt(marks.ticks, person, true),
+  x: marks.x.map((x, c) => x || (inLineWith(cell, c) && !marks.at.includes(c))),
+});
+
 export const reduce = (game: Game | null, action: Action): Game | null => {
   if (action.type === 'load') return action.game;
   if (!game) return null;
@@ -66,15 +85,13 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
   if (game.status !== 'playing') return action.type === 'reset' ? { ...newGame(game.puzzle), memo: game.memo } : game;
   const { marks, past, future } = game;
   switch (action.type) {
-    case 'person': {
+    case 'person': return edit(game, place(marks, action.person, action.cell));
+    case 'settle': {
       const { person, cell } = action;
-      const lift = marks.at[person] === cell;
-      return edit(game, {
-        ...marks,
-        // Whoever stood there makes room.
-        at: marks.at.map((c, p) => (p === person ? (lift ? null : cell) : c === cell ? null : c)),
-        x: lift ? marks.x : replaceAt(marks.x, cell, false),
-      });
+      // Where somebody stands, the first click did nothing.
+      const before = marks.at.includes(cell) || !past.length ? game : { ...game, marks: past[past.length - 1], past: past.slice(0, -1) };
+      const placed = edit(before, place(before.marks, person, cell));
+      return placed.marks.at[person] === null ? placed : { ...placed, marks: tick(placed.marks, person, cell) };
     }
     case 'note': {
       const { person, spot: { kind, index } } = action;
@@ -82,7 +99,6 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
       const list = NOTES_OF[kind];
       return edit(game, {
         ...marks,
-        x: kind === 'cell' ? replaceAt(marks.x, index, false) : marks.x,
         [list]: replaceAt(marks[list], index, marks[list][index] ^ (1 << person)),
       });
     }
@@ -107,12 +123,7 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
       const { person } = action;
       const cell = marks.at[person];
       if (cell === null) return game;
-      const on = !marks.ticks[person];
-      return edit(game, {
-        ...marks,
-        ticks: replaceAt(marks.ticks, person, on),
-        x: on ? marks.x.map((x, c) => x || (inLineWith(cell, c) && !marks.at.includes(c))) : marks.x,
-      });
+      return edit(game, marks.ticks[person] ? { ...marks, ticks: replaceAt(marks.ticks, person, false) } : tick(marks, person, cell));
     }
     case 'undo':
       return past.length ? { ...game, marks: past[past.length - 1], past: past.slice(0, -1), future: [marks, ...future] } : game;

@@ -129,7 +129,7 @@ export interface Marks {
   ticks: boolean[];
 }
 
-/** A request to point out where someone is. Every new object plays the animation again. */
+/** A request to point out where someone is, or could be according to the notes. Every new object plays the animation again. */
 export interface Ping { person: PersonId }
 
 const PING_MS = 1200;
@@ -147,7 +147,8 @@ interface Props {
   /** Is the current tool one that also works where nobody can be? */
   anywhere: boolean;
   locked: boolean;
-  onSpot: (s: Spot) => void;
+  /** `clicks` counts quick clicks in a row, starting at 1. */
+  onSpot: (s: Spot, clicks: number) => void;
   onToggleX: (c: Cell) => void;
   onKey: (e: KeyboardEvent) => void;
 }
@@ -155,16 +156,24 @@ interface Props {
 /** Notes start below the strip at the top of a cell, where room names are. */
 const NOTE_TOP = 48;
 
-const noted = (people: Person[], mask: number): string[] => people.filter((_, p) => mask & (1 << p)).map((p) => p.initial);
+const noted = (people: Person[], mask: number): PersonId[] => [...people.keys()].filter((p) => mask & (1 << p));
+
+/** Somebody's initial. `called` prepares it for being pointed out. */
+const Note = ({ x, y, initial, head = '', called }: { x: number; y: number; initial: string; head?: string; called: boolean }) => (
+  <g className={called ? 'called' : undefined}>
+    {called && <circle className="ping" cx={x} cy={y - 7} r="17" />}
+    <g className="wiggle"><text className={`note ${head} pop`} x={x} y={y} textAnchor="middle">{initial}</text></g>
+  </g>
+);
 
 /** The number of a row or column. It moves aside for notes. */
-const LineHead = ({ kind, index, people, mask, onSpot }: {
-  kind: 'row' | 'col'; index: number; people: Person[]; mask: number; onSpot: (s: Spot) => void;
+const LineHead = ({ kind, index, people, mask, called, onSpot }: {
+  kind: 'row' | 'col'; index: number; people: Person[]; mask: number; called: PersonId | null; onSpot: Props['onSpot'];
 }) => {
   const t = useText();
   const middle = index * 100 + 50;
-  const initials = noted(people, mask);
-  const n = initials.length;
+  const who = noted(people, mask);
+  const n = who.length;
   const lanes = n > (kind === 'row' ? 4 : 5) ? 2 : 1;
   const perLane = lanes === 1 ? n : 5;
   const gap = n < 5 ? 21 : 18;
@@ -177,12 +186,12 @@ const LineHead = ({ kind, index, people, mask, onSpot }: {
   };
   const moved = n === 0 ? undefined : { transform: kind === 'col' ? 'translateY(-26px)' : 'translateX(-26px)' };
   return (
-    <g className="cell line-head" aria-label={[t.line(kind, index + 1), ...initials].join(', ')} onClick={() => onSpot({ kind, index })}>
+    <g className="cell line-head" aria-label={[t.line(kind, index + 1), ...who.map((p) => people[p].initial)].join(', ')} onClick={(e) => onSpot({ kind, index }, e.detail)}>
       {kind === 'col'
         ? <rect className="hit" x={index * 100 + 4} y={-MARGIN + 2} width="92" height={MARGIN - 11} rx="12" />
         : <rect className="hit" x={-MARGIN + 2} y={index * 100 + 4} width={MARGIN - 11} height="92" rx="12" />}
       <text className="line-number" style={moved} x={kind === 'col' ? middle : -30} y={kind === 'col' ? -20 : middle + 9} textAnchor="middle">{index + 1}</text>
-      {initials.map((x, i) => <text key={x} className={`note head${lanes === 2 ? ' small' : ''} pop`} {...position(i)} textAnchor="middle">{x}</text>)}
+      {who.map((p, i) => <Note key={p} {...position(i)} initial={people[p].initial} head={lanes === 2 ? 'head small' : 'head'} called={p === called} />)}
     </g>
   );
 };
@@ -222,20 +231,22 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
   const blocked = useMemo(() => blockedCells(scene), [scene]);
   const placed = marks.at.filter((c) => c !== null);
   const crossed = (c: Cell) => autoX && placed.some((p) => inLineWith(p, c));
-  const token = useRef<SVGGElement>(null);
-  const ring = useRef<SVGRectElement>(null);
+  const board = useRef<SVGSVGElement>(null);
   const pinged = ping && marks.at[ping.person];
+  /** Whose notes to point out: only somebody who isn't on the board. */
+  const called = ping && pinged === null ? ping.person : null;
 
   useEffect(() => {
-    if (!ping) return;
-    ring.current?.animate(
-      { opacity: [0, 1, 0.25, 1, 0.25, 1, 0] }, { duration: PING_MS, easing: 'ease-in-out' },
-    );
+    if (!ping || !board.current) return;
+    const all = (selector: string) => [...board.current!.querySelectorAll(selector)];
+    for (const ring of all('.ping')) ring.animate({ opacity: [0, 1, 0.25, 1, 0.25, 1, 0] }, { duration: PING_MS, easing: 'ease-in-out' });
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    ring.current?.animate({ transform: ['scale(1.7)', 'scale(1)'] }, { duration: PING_MS / 3, easing: 'ease-out' });
-    token.current?.animate({
-      transform: ['none', 'scale(1.3) rotate(-9deg)', 'scale(1.3) rotate(9deg)', 'scale(1.3) rotate(-9deg)', 'scale(1.2) rotate(6deg)', 'none'],
-    }, { duration: PING_MS, easing: 'ease-in-out' });
+    for (const ring of all('.ping')) ring.animate({ transform: ['scale(1.7)', 'scale(1)'] }, { duration: PING_MS / 3, easing: 'ease-out' });
+    for (const x of all('.called .wiggle, .called.token')) {
+      x.animate({
+        transform: ['none', 'scale(1.3) rotate(-9deg)', 'scale(1.3) rotate(9deg)', 'scale(1.3) rotate(-9deg)', 'scale(1.2) rotate(6deg)', 'none'],
+      }, { duration: PING_MS, easing: 'ease-in-out' });
+    }
   }, [ping]);
 
   const describe = (c: Cell): string => {
@@ -249,12 +260,12 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
 
   return (
     <svg
-      className={`board${locked ? ' locked' : ''}${anywhere ? ' anywhere' : ''}`} viewBox={`-${MARGIN} -${MARGIN} ${PLAY_SIZE} ${PLAY_SIZE}`} tabIndex={0} role="application"
+      ref={board} className={`board${locked ? ' locked' : ''}${anywhere ? ' anywhere' : ''}`} viewBox={`-${MARGIN} -${MARGIN} ${PLAY_SIZE} ${PLAY_SIZE}`} tabIndex={0} role="application"
       aria-label={t.board}
       onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}
     >
-      {marks.cols.map((mask, i) => <LineHead key={`c${i}`} kind="col" index={i} people={people} mask={mask} onSpot={onSpot} />)}
-      {marks.rows.map((mask, i) => <LineHead key={`r${i}`} kind="row" index={i} people={people} mask={mask} onSpot={onSpot} />)}
+      {marks.cols.map((mask, i) => <LineHead key={`c${i}`} kind="col" index={i} people={people} mask={mask} called={called} onSpot={onSpot} />)}
+      {marks.rows.map((mask, i) => <LineHead key={`r${i}`} kind="row" index={i} people={people} mask={mask} called={called} onSpot={onSpot} />)}
       <SceneLayer scene={scene} />
       {ALL.map((c) => {
         const who = marks.at.indexOf(c);
@@ -263,19 +274,20 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
         return (
           <g
             key={c} className={`cell${blocked.has(c) ? ' blocked' : ''}`} transform={`translate(${x} ${y})`} aria-label={describe(c)}
-            onClick={() => onSpot({ kind: 'cell', index: c })}
+            onClick={(e) => onSpot({ kind: 'cell', index: c }, e.detail)}
             onContextMenu={(e: MouseEvent) => { e.preventDefault(); onToggleX(c); }}
           >
             <rect className="hit" x="4" y="4" width="92" height="92" rx="14"
               style={selected === null ? undefined : { fill: PERSON_COLORS[selected] }} />
             {who < 0 && marks.notes[c] > 0 && people.map((p, i) => (marks.notes[c] & (1 << i)) !== 0 && (
-              <text key={i} className="note pop" x={22 + (i % 3) * 28} y={NOTE_TOP + Math.floor(i / 3) * 20.5} textAnchor="middle">{p.initial}</text>
+              <Note key={i} x={22 + (i % 3) * 28} y={NOTE_TOP + Math.floor(i / 3) * 20.5} initial={p.initial}
+                called={i === called && !marks.x[c] && !crossed(c)} />
             ))}
             {who < 0 && marks.x[c] && <Cross />}
             {who < 0 && !marks.x[c] && crossed(c) && <Cross auto />}
             {who >= 0 && (
               <g transform="translate(5 3) scale(.9)">
-                <g key={who} ref={ping?.person === who ? token : undefined} className="token pop"><AvatarShape person={people[who]} id={who} /></g>
+                <g key={who} className={`token pop${ping?.person === who ? ' called' : ''}`}><AvatarShape person={people[who]} id={who} /></g>
               </g>
             )}
             {wrong.has(c) && <rect className="wrong" x="7" y="7" width="86" height="86" rx="14" />}
@@ -285,7 +297,7 @@ export const Board = ({ scene, people, marks, autoX, wrong, cursor, ping, select
       <RoomNames scene={scene} />
       {typeof pinged === 'number' && (
         <g transform={`translate(${colOf(pinged) * 100} ${rowOf(pinged) * 100})`}>
-          <rect ref={ring} className="ping" x="2" y="2" width="96" height="96" rx="16" />
+          <rect className="ping" x="2" y="2" width="96" height="96" rx="16" />
         </g>
       )}
       {cursor !== null && (

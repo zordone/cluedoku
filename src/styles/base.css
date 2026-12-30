@@ -90,7 +90,8 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .x-mark.auto .outline { stroke-width: 11; }
 .pop { transform-box: fill-box; transform-origin: 50% 80%; animation: pop .32s cubic-bezier(.3, 1.7, .5, 1); }
 .wrong { fill: none; stroke: var(--bad); stroke-width: 8; animation: blink .5s 2; }
-.token { transform-box: fill-box; transform-origin: 50% 60%; }
+.token, .wiggle { transform-box: fill-box; transform-origin: 50% 60%; }
+circle.ping { stroke-width: 6; }
 .ping { fill: none; stroke: var(--ping, var(--accent)); stroke-width: 11; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
 .cursor { fill: none; stroke: var(--focus); stroke-width: 6; pointer-events: none; transition: transform .14s ease-out; opacity: 0; }
 .board:focus .cursor { opacity: 1; }

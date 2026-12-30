@@ -33,3 +33,32 @@ test('the clock waits for the first click, and Reset does not stop it', () => {
   expect(on).toMatchObject({ started: true, seconds: 1 });
   expect(reduce(on, { type: 'reset' })).toMatchObject({ started: true, seconds: 1 });
 });
+
+test('notes leave the X alone', () => {
+  const spot = { kind: 'cell', index: 40 } as const;
+  const noted = run({ type: 'x', cell: 40 }, { type: 'note', person: 2, spot });
+  expect([noted.marks.notes[40], crosses(noted)]).toEqual([4, [40]]);
+  const removed = reduce(noted, { type: 'note', person: 2, spot })!;
+  expect([removed.marks.notes[40], crosses(removed)]).toEqual([0, [40]]);
+});
+
+test('a double click in notes places somebody for certain, or takes them away, in one go', () => {
+  const spot = { kind: 'cell', index: 40 } as const;
+  const note = { type: 'note', person: 2, spot } as const;
+  const settle = { type: 'settle', person: 2, cell: 40 } as const;
+  const before = run({ type: 'note', person: 5, spot }, { type: 'x', cell: 40 });
+  const placed = [note, settle].reduce<Game>((g, a) => reduce(g, a)!, before);
+  expect([placed.marks.at[2], placed.marks.ticks[2], placed.marks.notes[40], placed.marks.x[40]]).toEqual([40, true, 32, false]);
+  expect(crosses(placed)).toHaveLength(16);
+  expect(reduce(placed, { type: 'undo' })!.marks).toEqual(before.marks);
+  // The same as placing them and clicking the check mark.
+  const byHand = [{ type: 'person', person: 2, cell: 40 }, { type: 'tick', person: 2 }] as const;
+  expect(placed.marks).toEqual(byHand.reduce<Game>((g, a) => reduce(g, a)!, before).marks);
+
+  const removed = [note, settle].reduce<Game>((g, a) => reduce(g, a)!, placed);
+  expect([removed.marks.at[2], removed.marks.ticks[2], removed.marks.notes[40]]).toEqual([null, false, 32]);
+  expect(reduce(removed, { type: 'undo' })!.marks).toEqual(placed.marks);
+  // Somewhere else: they move, and are certain there.
+  const moved = [{ ...note, spot: { kind: 'cell', index: 0 } }, { ...settle, cell: 0 }].reduce<Game>((g, a) => reduce(g, a as typeof note)!, placed);
+  expect([moved.marks.at[2], moved.marks.ticks[2], moved.marks.notes[0]]).toEqual([0, true, 0]);
+});

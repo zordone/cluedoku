@@ -141,9 +141,25 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
     else dispatch({ type: 'x', cell: index });
     setPicking(null);
   };
+  /** The cell of the last click in notes, and whether that made a double click. */
+  const lastClick = useRef({ cell: -1, done: false });
+  const click = (spot: Spot, clicks: number) => {
+    const { kind, index } = spot;
+    setCursor(kind === 'cell' ? index : null);
+    const last = lastClick.current;
+    const again = clicks > 1 && kind === 'cell' && last.cell === index;
+    if (tool.kind !== 'note' || tool.id === null || !again) {
+      lastClick.current = { cell: kind === 'cell' ? index : -1, done: false };
+      return act(spot, tool);
+    }
+    // Any further quick clicks are most likely by accident.
+    if (last.done || !playing || blocked.has(index)) return;
+    last.done = true;
+    dispatch({ type: 'settle', person: tool.id, cell: index });
+  };
   const chooseTool = (kind: 'x' | 'erase' | 'note') => {
     if (tool.kind === kind) setTool({ kind: 'person', id: selected ?? lastPerson.current });
-    else setTool(kind === 'note' ? { kind, id: null } : { kind });
+    else setTool(kind === 'note' ? { kind, id: selected } : { kind });
   };
 
   // Clicks on the board itself are handled above.
@@ -221,7 +237,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
     lastPerson.current = id;
     // In notes, a second click goes back to asking who.
     setTool(tool.kind === 'note' ? { kind: 'note', id: tool.id === id ? null : id } : { kind: 'person', id });
-    if (marks.at[id] !== null) setPing({ person: id });
+    setPing({ person: id });
   };
   const clueList = (ids: PersonId[], below?: ReactNode) => (
     <Clues game={game} ids={ids} selected={selected} onSelect={select} onTick={(person) => dispatch({ type: 'tick', person })}>
@@ -242,7 +258,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
             <Board
               scene={scene} people={people} marks={marks} autoX={prefs.autoCross} wrong={wrong} cursor={cursor} ping={ping}
               selected={selected} anywhere={tool.kind === 'x' || tool.kind === 'erase'} locked={!playing}
-              onSpot={(s) => { setCursor(s.kind === 'cell' ? s.index : null); act(s, tool); }}
+              onSpot={click}
               onToggleX={(c) => act({ kind: 'cell', index: c }, { kind: 'x' })} onKey={onKey}
             />
             {picking && playing && (
