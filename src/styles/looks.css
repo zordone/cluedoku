@@ -4,7 +4,7 @@
 :root[data-look=stickers] {
   color-scheme: light;
   --font: 'Baloo 2 Variable', sans-serif; --font-title: 'Baloo 2 Variable', sans-serif; --title-weight: 700;
-  --radius: 16px; --line: #453a66; --border: 3px solid var(--line); --input-border: var(--border);
+  --radius: 16px; --line: #453a66; --border: 3px solid var(--line); --input-border: var(--border); --thumb: 16px;
   --bg: #d9d2fb; --surface: #ffffff; --ink: #453a66; --soft-ink: #6a5f8f;
   --accent: #ffd66b; --on-accent: #453a66; --accent-soft: #b9f0d5; --on-soft: #2c4a48; --focus: #ff7fa5;
   --shadow: 6px 6px 0 var(--line); --shadow-small: 3px 3px 0 var(--line);
@@ -180,7 +180,7 @@
 :root[data-look=chalk] {
   color-scheme: light; --line: #2b4a9b;
   --font: 'Playpen Sans Variable', cursive; --font-title: var(--font); --title-weight: 800;
-  --radius: 12px; --border: 2.5px solid var(--line); --input-border: 2.5px dashed var(--line);
+  --radius: 12px; --border: 2.5px solid var(--line); --input-border: 2.5px dashed var(--line); --thumb: 16px;
   --bg: #fdfdf8; --surface: #ffffff; --ink: #23397a; --soft-ink: #5367a0;
   --accent: #ffe14d; --on-accent: #23397a; --accent-soft: #ffe14d; --on-soft: #23397a; --focus: #e8413c;
   --shadow: none; --shadow-small: none;
