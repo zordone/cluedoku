@@ -130,14 +130,18 @@ export const checkHints = (puzzle: Puzzle): void => {
     const { person, steps } = placeNext(puzzle, at);
     expect(at[person]).toBeNull();
 
-    // What is shown for each person always continues where the last finding about them stopped.
+    // Everything follows from what was told before. `left` is what that leaves for each person.
     const left = new Map<number, Cell[]>();
     const follow = ({ about, open, gone, reasons }: Finding) => {
       const before = left.get(about) ?? free;
-      expect([...open, ...gone].sort((a, b) => a - b)).toEqual(before);
+      const after = before.filter((c) => !gone.includes(c));
+      expect(after).toHaveLength(before.length - gone.length);
+      // Others may have fewer cells left than was told, but nobody has more.
+      if (about === person) expect(open).toEqual(after);
+      for (const c of open) expect(after).toContain(c);
       expect(gone.length).toBeGreaterThan(0);
       expect(open).toContain(puzzle.solution[about]);
-      left.set(about, open);
+      left.set(about, after);
       const [r] = reasons;
       if (reasons.length === 1 && r.type === 'pair' && !r.placed) checkWhy(r, gone, at, left.get(r.other) ?? free, puzzle);
       for (const text of Object.values(TEXTS)) {

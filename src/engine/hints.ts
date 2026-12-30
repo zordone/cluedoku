@@ -61,7 +61,7 @@ export type Clash = { type: 'nowhere'; p: PersonId } | { type: 'emptyLine'; axis
 export interface Finding {
   about: PersonId;
   reasons: Reason[];
-  /** Cells left for them after this, and cells it rules out. */
+  /** Cells left for them after this, and cells it rules out. For other people than the one to place, `gone` is only what matters. */
   open: Cell[];
   gone: Cell[];
 }
@@ -72,13 +72,19 @@ export interface HintStep extends Finding { basis: Finding[] }
 export interface Placement { person: PersonId; steps: HintStep[] }
 
 type Spot = readonly [PersonId, Cell];
-/** One person can't be in some cells, for one reason. */
-interface Entry { reason: Reason; about: PersonId; cells: Cell[]; needs: Set<number> }
+/** Why one person can't be in some cells. */
+interface Entry {
+  about: PersonId;
+  reason: Reason;
+  /** What it can rule out, and which of these cells it does, given what is known. */
+  out: Cell[];
+  applies: (can: Uint8Array) => (cell: Cell) => boolean;
+  /** The reason when only these cells matter, and the ruled out spots it then relies on. */
+  focus: (can: Uint8Array, cells: Cell[]) => { reason: Reason; because: Spot[] };
+}
 interface State {
   /** 1 while person p may be in cell c, at p * 81 + c. */
   can: Uint8Array;
-  /** Which entry ruled that out, or -1 if it is given. */
-  by: Int16Array;
   /** Who is on the board. */
   at: readonly (Cell | null)[];
   /** People and single deductions to leave out, to see if it works without them. See `keyOf`. */
@@ -99,32 +105,47 @@ const subsets = (items: number[], k: number): number[][] =>
 const PAIRS = subsets(LINES, 2);
 const TRIPLES = subsets(LINES, 3);
 
-const cellsFor = (s: State, p: PersonId): Cell[] => ALL_CELLS.filter((c) => s.can[p * CELLS + c]);
+const cellsOf = (can: Uint8Array, p: PersonId): Cell[] => ALL_CELLS.filter((c) => can[p * CELLS + c]);
+const cellsFor = (s: State, p: PersonId): Cell[] => cellsOf(s.can, p);
+const allOut = (can: Uint8Array, list: Spot[]) => list.every(([p, c]) => !can[p * CELLS + c]);
 const spots = (people: PersonId[], cells: Cell[]): Spot[] => people.flatMap((p) => cells.map((c): Spot => [p, c]));
 
 /** Leaves out `why`, which depends on what else is known. */
 const keyOf = (about: PersonId, reason: Reason): string => `${about} ${JSON.stringify(reason, (key, x) => (key === 'why' ? undefined : x))}`;
 
-/** Log what a deduction newly rules out, separately for each person. `because` are the ruled out spots it relies on. */
+/** Log a deduction, if it rules out anything new. Returns whether it did. */
+const add = (s: State, entry: Entry): boolean => {
+  const { about, reason, out, applies } = entry;
+  if (s.skip.has(`${about}`)) return false;
+  const fits = applies(s.can);
+  const cells = out.filter((c) => s.can[about * CELLS + c] && fits(c));
+  if (!cells.length || (s.skip.size && s.skip.has(keyOf(about, reason)))) return false;
+  for (const c of cells) s.can[about * CELLS + c] = 0;
+  s.log.push(entry);
+  return true;
+};
+
+/** A deduction that rules out all of `out` for the same reason, separately for each person. `because` are the ruled out spots it relies on. */
 const deduce = (s: State, reason: Reason, out: Spot[], because: Spot[]): boolean => {
-  const removed = out.filter(([p, c]) => s.can[p * CELLS + c] && !s.skip.has(`${p}`));
-  const before = s.log.length;
-  const needs = new Set(because.map(([p, c]) => s.by[p * CELLS + c]).filter((i) => i >= 0));
-  for (const about of new Set(removed.map(([p]) => p))) {
-    if (s.skip.size && s.skip.has(keyOf(about, reason))) continue;
-    const cells = removed.filter(([p]) => p === about).map(([, c]) => c);
-    for (const c of cells) {
-      s.can[about * CELLS + c] = 0;
-      s.by[about * CELLS + c] = s.log.length;
-    }
-    s.log.push({ reason, about, cells, needs });
+  if (allOut(s.can, out)) return false;
+  const cells = new Map<PersonId, Cell[]>();
+  for (const [p, c] of out) {
+    const mine = cells.get(p);
+    if (mine) mine.push(c);
+    else cells.set(p, [c]);
   }
-  return s.log.length > before;
+  const applies = (can: Uint8Array) => {
+    const all = allOut(can, because);
+    return () => all;
+  };
+  const focus = () => ({ reason, because });
+  return [...cells].map(([about, mine]) => add(s, { about, reason, out: mine, applies, focus })).some(Boolean);
 };
 
 const othersThan = (p: PersonId) => ALL_PEOPLE.filter((q) => q !== p);
 const sameLines = (cell: Cell) => ALL_CELLS.filter((c) => rowOf(c) === rowOf(cell) || colOf(c) === colOf(cell));
 
+/** Somebody without a cell, or a line without anybody, and the ruled out spots that show it. */
 const findClash = (s: State): { clash: Clash; because: Spot[] } | null => {
   for (const p of ALL_PEOPLE) {
     if (!cellsFor(s, p).length) return { clash: { type: 'nowhere', p }, because: spots([p], ALL_CELLS) };
@@ -178,7 +199,15 @@ const roomDeduction = (s: State, g: Geometry, clues: Clue[]): boolean => {
         const partners = partnersIn(room);
         if (!partners.length) {
           const rooms = [...g.rooms.keys()].filter((r) => canBeIn(p, r) && !partnersIn(r).length);
-          return deduce(s, { type: 'noPartner', p, clue: said, rooms }, spots([p], rooms.flatMap((r) => inside[r])), spots(rest, rooms.flatMap(rightIn)));
+          const because = (r: number) => spots(rest, rightIn(r));
+          return add(s, {
+            about: p, reason: { type: 'noPartner', p, clue: said, rooms }, out: rooms.flatMap((r) => inside[r]),
+            applies: (can) => (c) => allOut(can, because(g.scene.roomOf[c])),
+            focus: (_, cells) => {
+              const used = rooms.filter((r) => cells.some((c) => g.scene.roomOf[c] === r));
+              return { reason: { type: 'noPartner', p, clue: said, rooms: used }, because: used.flatMap(because) };
+            },
+          });
         }
         if (partners.length === 1 && sure) {
           const who = partners[0];
@@ -226,46 +255,55 @@ const groupDeduction = (s: State, sets: number[][]): boolean => {
 
 const OPPOSITE: Record<Direction, Direction> = { north: 'south', south: 'north', east: 'west', west: 'east' };
 
-/** What is wrong with the cells `gone` for one person of a clue, and the cells where `other` can't be according to that. */
-const explain = (s: State, g: Geometry, clue: Extract<Clue, { t: 'pair' }>, other: PersonId, gone: Cell[]): { why: Why[]; ruledOut: Cell[] } => {
+type PairClue = Extract<Clue, { t: 'pair' }>;
+
+/** For a clue with a distance: the row or column where that puts `other`. */
+const jump = ({ p, said }: PairClue, other: PersonId): { axis: Axis; to: (line: number) => number } | null => {
+  if (said?.type !== 'exactDirection') return null;
+  const dir = other === p ? said.dir : OPPOSITE[said.dir];
+  const by = dir === 'south' || dir === 'east' ? said.distance : -said.distance;
+  return { axis: dir === 'north' || dir === 'south' ? 'row' : 'col', to: (line) => line + by };
+};
+const placedIn = (at: State['at'], axis: Axis, line: number) => ALL_PEOPLE.filter((q) => at[q] !== null && lineOf(axis, at[q]) === line);
+
+/** What is wrong with the cells `gone` for one person of a clue, the cells where `other` can't be according to that, and the `gone` cells which that doesn't explain. */
+const explain = (can: Uint8Array, at: State['at'], g: Geometry, clue: PairClue, other: PersonId, gone: Cell[]): { why: Why[]; ruledOut: Cell[]; rest: Cell[] } => {
   const { said } = clue;
-  const theirs = cellsFor(s, other);
+  const theirs = cellsOf(can, other);
   const roomOf = (c: Cell) => g.scene.roomOf[c];
   const why: Why[] = [];
   let ruledOut: Cell[] = [];
   /** Cells that nothing below explains. */
   let rest = gone;
 
-  if (said?.type === 'exactDirection' || said?.type === 'direction') {
+  const exact = jump(clue, other);
+  if (exact) {
+    const { axis, to } = exact;
+    const groups = { offBoard: [] as number[], filled: [] as number[], cannot: [] as number[] };
+    for (const l of LINES.filter((x) => gone.some((c) => lineOf(axis, c) === x))) {
+      if (!LINES.includes(to(l))) groups.offBoard.push(l);
+      else if (placedIn(at, axis, to(l)).length) groups.filled.push(l);
+      else if (!theirs.some((d) => lineOf(axis, d) === to(l))) groups.cannot.push(l);
+    }
+    const { offBoard, filled, cannot } = groups;
+    if (offBoard.length) why.push({ type: 'offBoard', axis, mine: offBoard });
+    if (filled.length) why.push({ type: 'filled', axis, mine: filled, theirs: filled.map(to), by: filled.flatMap((l) => placedIn(at, axis, to(l))) });
+    if (cannot.length) why.push({ type: 'cannot', axis, mine: cannot, theirs: cannot.map(to) });
+    rest = gone.filter((c) => !Object.values(groups).flat().includes(lineOf(axis, c)));
+    // Lines with somebody on the board need no further proof.
+    ruledOut = cannot.flatMap((l) => LINE_CELLS[axis][to(l)]);
+  } else if (said?.type === 'direction') {
     const axis: Axis = said.dir === 'north' || said.dir === 'south' ? 'row' : 'col';
     // Which way `other` is from here.
     const dir = other === clue.p ? said.dir : OPPOSITE[said.dir];
     const sign = dir === 'south' || dir === 'east' ? 1 : -1;
-    const mine = LINES.filter((l) => gone.some((c) => lineOf(axis, c) === l));
-    if (said.type === 'exactDirection') {
-      const groups = { offBoard: [] as number[], filled: [] as number[], cannot: [] as number[] };
-      const to = (l: number) => l + sign * said.distance;
-      const placedIn = (l: number) => ALL_PEOPLE.filter((q) => s.at[q] !== null && lineOf(axis, s.at[q]) === l);
-      for (const l of mine) {
-        if (!LINES.includes(to(l))) groups.offBoard.push(l);
-        else if (placedIn(to(l)).length) groups.filled.push(l);
-        else if (!theirs.some((d) => lineOf(axis, d) === to(l))) groups.cannot.push(l);
-      }
-      const { offBoard, filled, cannot } = groups;
-      if (offBoard.length) why.push({ type: 'offBoard', axis, mine: offBoard });
-      if (filled.length) why.push({ type: 'filled', axis, mine: filled, theirs: filled.map(to), by: filled.flatMap((l) => placedIn(to(l))) });
-      if (cannot.length) why.push({ type: 'cannot', axis, mine: cannot, theirs: cannot.map(to) });
-      rest = gone.filter((c) => !Object.values(groups).flat().includes(lineOf(axis, c)));
-      ruledOut = [...filled, ...cannot].flatMap((l) => LINE_CELLS[axis][to(l)]);
-    } else {
-      const isBeyond = (l: number, from: number) => (l - from) * sign > 0;
-      const impossible = mine.filter((l) => !theirs.some((d) => isBeyond(lineOf(axis, d), l)));
-      if (impossible.length) {
-        const line = sign > 0 ? Math.min(...impossible) : Math.max(...impossible);
-        why.push({ type: 'limit', dir, line });
-        rest = gone.filter((c) => !impossible.includes(lineOf(axis, c)));
-        ruledOut = ALL_CELLS.filter((d) => isBeyond(lineOf(axis, d), line));
-      }
+    const isBeyond = (l: number, from: number) => (l - from) * sign > 0;
+    const impossible = LINES.filter((l) => gone.some((c) => lineOf(axis, c) === l) && !theirs.some((d) => isBeyond(lineOf(axis, d), l)));
+    if (impossible.length) {
+      const line = sign > 0 ? Math.min(...impossible) : Math.max(...impossible);
+      why.push({ type: 'limit', dir, line });
+      rest = gone.filter((c) => !impossible.includes(lineOf(axis, c)));
+      ruledOut = ALL_CELLS.filter((d) => isBeyond(lineOf(axis, d), line));
     }
   } else {
     const rooms = [...new Set(gone.map(roomOf))].sort((a, b) => a - b);
@@ -278,7 +316,7 @@ const explain = (s: State, g: Geometry, clue: Extract<Clue, { t: 'pair' }>, othe
     }
   }
   if (rest.length) why.push({ type: 'sameLine', cells: rest });
-  return { why, ruledOut };
+  return { why, ruledOut, rest };
 };
 
 /** Clues about two people, one of whom is on the board or not. */
@@ -287,12 +325,21 @@ const pairDeduction = (s: State, g: Geometry, clues: Clue[], placed: boolean): b
     if (clue.t !== 'pair') continue;
     for (const [x, other, match] of [[clue.p, clue.q, clue.fwd], [clue.q, clue.p, clue.back]] as const) {
       if ((s.at[other] !== null) !== placed) continue;
-      const theirs = cellsFor(s, other);
-      const gone = cellsFor(s, x).filter((c) => !theirs.some((d) => has(match[c], d)));
-      if (!gone.length) continue;
-      const { why, ruledOut } = placed ? { why: [], ruledOut: [] } : explain(s, g, clue, other, gone);
-      if (deduce(s, { type: 'pair', p: clue.p, clue: clue.said, about: x, other, placed, why }, spots([x], gone),
-        spots([other], ALL_CELLS.filter((d) => ruledOut.includes(d) || gone.some((c) => has(match[c], d)))))) return true;
+      const exact = placed ? null : jump(clue, other);
+      const isFilled = (c: Cell) => exact !== null && placedIn(s.at, exact.axis, exact.to(lineOf(exact.axis, c))).length > 0;
+      const reason = { type: 'pair', p: clue.p, clue: clue.said, about: x, other, placed, why: [] as Why[] } as const;
+      if (add(s, {
+        about: x, reason, out: ALL_CELLS,
+        applies: (can) => {
+          const theirs = cellsOf(can, other);
+          return (c) => isFilled(c) || !theirs.some((d) => has(match[c], d));
+        },
+        focus: (can, cells) => {
+          if (placed) return { reason, because: [] };
+          const { why, ruledOut, rest } = explain(can, s.at, g, clue, other, cells);
+          return { reason: { ...reason, why }, because: spots([other], ALL_CELLS.filter((d) => ruledOut.includes(d) || rest.some((c) => has(match[c], d)))) };
+        },
+      })) return true;
     }
   }
   return false;
@@ -306,12 +353,21 @@ const advance = (s: State, g: Geometry, clues: Clue[]): boolean => {
   }
   for (const p of ALL_PEOPLE) {
     if (s.at[p] !== null) continue;
-    const mine = cellsFor(s, p);
-    const taken = ALL_PEOPLE.flatMap((q) => {
-      const c = s.at[q];
-      return c === null ? [] : [{ q, cells: sameLines(c).filter((x) => mine.includes(x)) }];
-    }).filter(({ cells }) => cells.length);
-    if (taken.length && deduce(s, { type: 'taken', who: taken.map(({ q }) => q) }, spots([p], taken.flatMap(({ cells }) => cells)), [])) return true;
+    const taken = ALL_PEOPLE.flatMap((q) => (s.at[q] === null ? [] : [{ q, cells: sameLines(s.at[q]) }]));
+    if (add(s, {
+      about: p, reason: { type: 'taken', who: taken.map(({ q }) => q) }, out: [...new Set(taken.flatMap(({ cells }) => cells))], applies: () => () => true,
+      focus: (_, cells) => {
+        // As few people as possible.
+        const who: PersonId[] = [];
+        for (let left = cells; left.length;) {
+          const count = (x: { cells: Cell[] }) => left.filter((c) => x.cells.includes(c)).length;
+          const best = taken.reduce((a, b) => (count(b) > count(a) ? b : a));
+          who.push(best.q);
+          left = left.filter((c) => !best.cells.includes(c));
+        }
+        return { reason: { type: 'taken', who: who.sort((a, b) => a - b) }, because: [] };
+      },
+    })) return true;
   }
   for (const clue of clues) {
     if (clue.t === 'others' && deduce(s, { type: 'onlyOne', p: clue.p, clue: clue.said },
@@ -341,34 +397,94 @@ const advance = (s: State, g: Geometry, clues: Clue[]): boolean => {
   return roomDeduction(s, g, clues) || groupDeduction(s, PAIRS) || groupDeduction(s, TRIPLES);
 };
 
-/** These entries and everything they rely on, in order. */
-const trace = (log: Entry[], start: Iterable<number>): number[] => {
-  const found = new Set<number>();
-  const visit = (i: number) => {
-    if (found.has(i)) return;
-    found.add(i);
-    log[i].needs.forEach(visit);
+/** Follows from a clue and the people on the board, without knowing anything else. */
+const isDirect = (r: Reason): boolean =>
+  r.type === 'clue' || r.type === 'taken' || r.type === 'onlyOne' || (r.type === 'pair' && r.placed);
+
+/** An entry that is part of a proof, down to what matters there. */
+interface Used {
+  entry: Entry;
+  reason: Reason;
+  /** The cells that matter. */
+  cells: Cell[];
+  /** What it relies on, as positions in the list. */
+  needs: Set<number>;
+}
+/** The spots that have to be ruled out, or null if they aren't yet. */
+type Goal = (can: Uint8Array) => Spot[] | null;
+
+/** Go through the entries again, and keep only what leads to the goal. `given` is what they rely on besides each other. */
+const trim = (start: Uint8Array, entries: Entry[], goal: Goal): { used: Used[]; given: Spot[] } | null => {
+  const can = start.slice();
+  const by = new Int16Array(can.length).fill(-1);
+  const runs = entries.map((entry, i) => {
+    const before = can.slice();
+    const at = entry.about * CELLS;
+    const fits = entry.applies(before);
+    for (const c of entry.out.filter((x) => before[at + x] && fits(x))) {
+      can[at + c] = 0;
+      by[at + c] = i;
+    }
+    return { entry, before };
+  });
+  const wanted = goal(can);
+  if (!wanted) return null;
+
+  const cells = entries.map(() => new Set<Cell>());
+  const given = new Map<number, Spot>();
+  const want = (list: Spot[]): Set<number> => {
+    const from = new Set<number>();
+    for (const spot of list) {
+      const i = by[spot[0] * CELLS + spot[1]];
+      if (i < 0) given.set(spot[0] * CELLS + spot[1], spot);
+      else {
+        cells[i].add(spot[1]);
+        from.add(i);
+      }
+    }
+    return from;
   };
-  for (const i of start) visit(i);
-  return [...found].sort((a, b) => a - b);
+  want(wanted);
+  const found = new Map<number, Used>();
+  for (let i = runs.length - 1; i >= 0; i--) {
+    if (!cells[i].size) continue;
+    const { entry, before } = runs[i];
+    const mine = [...cells[i]].sort((a, b) => a - b);
+    const { reason, because } = entry.focus(before, mine);
+    found.set(i, { entry, reason, cells: mine, needs: want(because) });
+  }
+  const order = [...found.keys()].sort((a, b) => a - b);
+  const used = order.map((i) => ({ ...found.get(i)!, needs: new Set([...found.get(i)!.needs].map((j) => order.indexOf(j))) }));
+  return { used, given: [...given.values()] };
 };
 
-interface Refuted { cell: Cell; then: Reason[]; clash: Clash; needs: Set<number> }
+/** How hard one part of a proof is to follow. */
+const effort = ({ reason }: Used): number =>
+  (isDirect(reason) ? 1 : 2) + (reason.type === 'whatIf' ? 5 + reason.then.length : 0);
+
+/** Leave out every entry that the goal can be reached without, the hardest ones first. */
+const shorten = (start: Uint8Array, entries: Entry[], goal: Goal) => {
+  let best = trim(start, entries, goal)!;
+  for (const { entry } of [...best.used].reverse().sort((a, b) => effort(b) - effort(a))) {
+    const rest = best.used.map((x) => x.entry).filter((x) => x !== entry);
+    if (rest.length < best.used.length) best = trim(start, rest, goal) ?? best;
+  }
+  return best;
+};
+
+interface Refuted { cell: Cell; then: Reason[]; clash: Clash; because: Spot[] }
 
 /** What goes wrong when p is in this cell, or null if nothing does as far as the deductions above can tell. */
-const refute = (s: State, g: Geometry, clues: Clue[], p: PersonId, cell: Cell): Refuted | null => {
-  const base = s.log.length;
-  const t: State = { ...s, can: s.can.slice(), by: s.by.slice(), log: s.log.slice() };
+const refute = (s: State, g: Geometry, clues: Clue[], p: PersonId, cell: Cell, short: boolean): Refuted | null => {
+  const t: State = { ...s, can: s.can.slice(), log: [] };
   const start: Reason = { type: 'sure', p, cell };
   deduce(t, start, [...spots([p], ALL_CELLS.filter((c) => c !== cell)), ...spots(othersThan(p), sameLines(cell))], []);
   let found = findClash(t);
   while (!found && advance(t, g, clues)) found = findClash(t);
   if (!found) return null;
-  const used = trace(t.log, found.because.map(([q, c]) => t.by[q * CELLS + c]).filter((i) => i >= 0));
-  return {
-    cell, clash: found.clash, needs: new Set(used.filter((i) => i < base)),
-    then: [...new Set(used.filter((i) => i >= base).map((i) => t.log[i].reason))].filter((r) => r !== start),
-  };
+  const { clash, because } = found;
+  const { used, given } = (short ? shorten : trim)(s.can, t.log, (can) => (allOut(can, because) ? because : null))!;
+  return { cell, clash, because: given, then: [...new Set(used.map((x) => x.reason))].filter((r) => r !== start) };
 };
 
 /** Try out one person's cells: whoever ends up with the fewest cells, by the shortest reasoning. */
@@ -377,76 +493,93 @@ const whatIfDeduction = (s: State, g: Geometry, clues: Clue[]): boolean => {
   for (const p of ALL_PEOPLE) {
     if (s.at[p] !== null) continue;
     const cells = cellsFor(s, p);
-    const refuted = cells.map((c) => refute(s, g, clues, p, c)).filter((x) => x !== null);
+    const refuted = cells.map((c) => refute(s, g, clues, p, c, false)).filter((x) => x !== null);
     if (!refuted.length) continue;
     const cost = refuted.reduce((sum, x) => sum + 1 + x.then.length, 0) + (cells.length - refuted.length - 1) * 100;
     if (!best || cost < best.cost) best = { p, refuted, cost };
   }
   if (!best) return false;
-  const { p, refuted } = best;
+  const { p } = best;
   const groups = new Map<string, Refuted[]>();
-  for (const x of refuted) {
+  for (const x of best.refuted.map(({ cell }) => refute(s, g, clues, p, cell, true)!)) {
     const key = JSON.stringify([x.clash, x.then]);
     groups.set(key, [...groups.get(key) ?? [], x]);
   }
   for (const group of [...groups.values()].sort((a, b) => a[0].then.length - b[0].then.length)) {
-    const cells = group.map((x) => x.cell);
-    deduce(s, { type: 'whatIf', p, cells, then: group[0].then, clash: group[0].clash }, spots([p], cells), []);
-    s.log[s.log.length - 1].needs = new Set(group.flatMap((x) => [...x.needs]));
+    const because = (cells: Cell[]) => group.filter((x) => cells.includes(x.cell)).flatMap((x) => x.because);
+    const reason = (cells: Cell[]): Reason => ({ type: 'whatIf', p, cells, then: group[0].then, clash: group[0].clash });
+    const out = group.map((x) => x.cell);
+    add(s, { about: p, reason: reason(out), out, applies: (can) => (c) => allOut(can, because([c])), focus: (_, cells) => ({ reason: reason(cells), because: because(cells) }) });
   }
   return true;
 };
 
-/** Follows from a clue and the people on the board, without knowing anything else. */
-const isDirect = (r: Reason): boolean =>
-  r.type === 'clue' || r.type === 'taken' || r.type === 'onlyOne' || (r.type === 'pair' && r.placed);
+/** What leaves only one cell for a person, and how hard that is to follow. */
+interface Proof { person: PersonId; used: Used[]; cost: number }
 
-/** The entries that leave only one cell for a person, and how hard they are to follow. */
-interface Proof { person: PersonId; log: Entry[]; used: number[]; cost: number }
-
-const prove = ({ log, by }: State, person: PersonId): Proof => {
-  const used = trace(log, ALL_CELLS.map((c) => by[person * CELLS + c]).filter((i) => i >= 0));
-  const cost = used.map((i) => log[i]).reduce((sum, { about, reason }) =>
-    sum + (isDirect(reason) ? 1 : 2) + (about === person ? 1 : 0) + (reason.type === 'whatIf' ? 5 + reason.then.length : 0), 0);
-  return { person, log, used, cost };
+const onlyOneCell = (person: PersonId): Goal => (can) => {
+  const out = ALL_CELLS.filter((c) => !can[person * CELLS + c]);
+  return out.length === CELLS - 1 ? spots([person], out) : null;
 };
 
-const arrange = ({ person, log, used }: Proof, free: Cell[]): HintStep[] => {
-  const left = new Map<PersonId, Cell[]>();
-  const find = (i: number): Finding => {
-    const { reason, about, cells } = log[i];
-    const before = left.get(about) ?? free;
-    const open = before.filter((c) => !cells.includes(c));
-    left.set(about, open);
-    return { about, reasons: [reason], open, gone: before.filter((c) => cells.includes(c)) };
+const prove = (start: Uint8Array, log: Entry[], person: PersonId): Proof => {
+  const { used } = shorten(start, log, onlyOneCell(person));
+  return { person, used, cost: used.reduce((sum, x) => sum + effort(x) + (x.entry.about === person ? 1 : 0), 0) };
+};
+
+/** In an order where they are easy to follow: the same person as long as possible, but nothing before what it relies on. */
+const inOrder = (used: Used[]): Used[] => {
+  const todo = new Set(used.keys());
+  const order: Used[] = [];
+  while (todo.size) {
+    const ready = [...todo].filter((i) => ![...used[i].needs].some((j) => todo.has(j)));
+    const next = ready.find((i) => used[i].entry.about === order.at(-1)?.entry.about) ?? ready[0];
+    todo.delete(next);
+    order.push(used[next]);
+  }
+  return order;
+};
+
+/** Turn a proof into steps. Each one tells about the others only what it needs, and what wasn't told before. */
+const arrange = (start: Uint8Array, { person, used }: Proof): HintStep[] => {
+  /** What was told so far, and what follows from that without being worth a mention. */
+  const told = start.slice();
+  const known = start.slice();
+  const tell = ({ entry: { about, out, applies }, reason, cells }: Used): Finding => {
+    const at = about * CELLS;
+    // Cells without room for anybody are not worth a mention either.
+    const gone = cells.filter((c) => told[at + c]);
+    const fits = applies(known);
+    if (about !== person) for (const c of out.filter(fits)) known[at + c] = 0;
+    for (const c of gone) told[at + c] = known[at + c] = 0;
+    return { about, reasons: [reason], open: cellsOf(known, about), gone };
   };
   const join = (a: Finding, b: Finding) => {
     a.reasons.push(...b.reasons);
     a.open = b.open;
     a.gone.push(...b.gone);
   };
+  const others = used.map((x) => x.entry).filter((x) => x.about !== person);
+  const mine = used.filter((x) => x.entry.about === person);
   const steps: HintStep[] = [];
-  const done = new Set<number>();
   // Start with what follows from the person's own clue and the board.
-  const mine = used.filter((i) => log[i].about === person);
-  for (const goal of [...mine.filter((i) => isDirect(log[i].reason)), ...mine.filter((i) => !isDirect(log[i].reason))]) {
-    const todo = new Set(trace(log, [goal]).filter((i) => i !== goal && !done.has(i)));
+  for (const { entry, cells } of [...mine.filter((x) => isDirect(x.reason)), ...mine.filter((x) => !isDirect(x.reason))]) {
+    const goal: Goal = (can) => (cells.every(entry.applies(can)) ? entry.focus(can, cells).because : null);
+    const last = steps.at(-1);
+    // Two attempts in a row are one step, unless the second relies on the first.
+    const apart = told.slice();
+    const isNextTry = last !== undefined && entry.reason.type === 'whatIf' && last.reasons[0].type === 'whatIf';
+    if (isNextTry) for (const c of last.gone) apart[person * CELLS + c] = 1;
+    const joined = isNextTry && trim(apart, others, goal) !== null;
     const basis: Finding[] = [];
-    while (todo.size) {
-      // Stay with the same person as long as possible.
-      const ready = [...todo].filter((i) => ![...log[i].needs].some((j) => todo.has(j)));
-      const last = basis.at(-1);
-      const next = ready.find((i) => log[i].about === last?.about) ?? ready[0];
-      todo.delete(next);
-      done.add(next);
-      const finding = find(next);
-      if (last?.about === finding.about) join(last, finding);
+    for (const part of inOrder(shorten(joined ? apart : told, others, goal).used)) {
+      const finding = tell(part);
+      const previous = basis.at(-1);
+      if (previous?.about === finding.about) join(previous, finding);
       else basis.push(finding);
     }
-    done.add(goal);
-    const step = find(goal);
-    const last = steps.at(-1);
-    if (last && step.reasons[0].type === 'whatIf' && last.reasons[0].type === 'whatIf') {
+    const step = tell({ entry, cells, reason: entry.focus(told, cells).reason, needs: new Set() });
+    if (last && joined) {
       join(last, step);
       last.basis.push(...basis);
     } else {
@@ -466,29 +599,30 @@ export const placeNext = (puzzle: Puzzle, at: readonly (Cell | null)[]): Placeme
   const missing = ALL_PEOPLE.filter((p) => at[p] === null);
   const isKnown = (s: State, p: PersonId) => cellsFor(s, p).length === 1;
   const begin = (skip: string[]): State => {
-    const s: State = { can: new Uint8Array(PEOPLE * CELLS), by: new Int16Array(PEOPLE * CELLS).fill(-1), at, skip: new Set(skip), log: [] };
+    const s: State = { can: new Uint8Array(PEOPLE * CELLS), at, skip: new Set(skip), log: [] };
     for (const [p, c] of spots(ALL_PEOPLE, ALL_CELLS)) s.can[p * CELLS + c] = has(g.free, c) && (at[p] === null || at[p] === c) ? 1 : 0;
     return s;
   };
 
   const s = begin([]);
+  const start = s.can.slice();
   do while (advance(s, g, clues));
   while (!missing.some((p) => isKnown(s, p)) && whatIfDeduction(s, g, clues));
   if (!missing.some((p) => isKnown(s, p))) {
     const p = [...missing].sort((a, b) => cellsFor(s, a).length - cellsFor(s, b).length)[0];
-    deduce(s, { type: 'try', p, cell: puzzle.solution[p] }, spots([p], ALL_CELLS.filter((c) => c !== puzzle.solution[p])), []);
+    deduce(s, { type: 'try', p, cell: puzzle.solution[p] }, spots([p], cellsFor(s, p).filter((c) => c !== puzzle.solution[p])), []);
   }
 
   /** Leave out one thing after the other, as long as that makes it easier. */
   const simplify = (proof: Proof, keysOf: (e: Entry) => string): Proof => {
     let best = proof;
     const skip: string[] = [];
-    for (const key of new Set(proof.used.map((i) => proof.log[i]).filter((e) => e.about !== proof.person).map(keysOf))) {
-      if (!best.used.some((i) => best.log[i].about !== best.person && keysOf(best.log[i]) === key)) continue;
+    for (const key of new Set(proof.used.map((x) => x.entry).filter((e) => e.about !== proof.person).map(keysOf))) {
+      if (!best.used.some(({ entry }) => entry.about !== best.person && keysOf(entry) === key)) continue;
       const t = begin([...skip, key]);
       while (!isKnown(t, proof.person) && advance(t, g, clues));
       if (!isKnown(t, proof.person)) continue;
-      const shorter = prove(t, proof.person);
+      const shorter = prove(start, t.log, proof.person);
       if (shorter.cost >= best.cost) continue;
       best = shorter;
       skip.push(key);
@@ -496,10 +630,10 @@ export const placeNext = (puzzle: Puzzle, at: readonly (Cell | null)[]): Placeme
     return best;
   };
   const easiest = (proofs: Proof[]) => proofs.sort((a, b) => a.cost - b.cost)[0];
-  const proofs = missing.filter((p) => isKnown(s, p)).map((p) => prove(s, p));
+  const proofs = missing.filter((p) => isKnown(s, p)).map((p) => prove(start, s.log, p));
   let best = easiest(proofs);
   if (!s.log.some(({ reason }) => reason.type === 'whatIf' || reason.type === 'try')) {
     best = simplify(easiest(proofs.slice(0, 4).map((x) => simplify(x, (e) => `${e.about}`))), (e) => keyOf(e.about, e.reason));
   }
-  return { person: best.person, steps: arrange(best, ALL_CELLS.filter((c) => has(g.free, c))) };
+  return { person: best.person, steps: arrange(start, best) };
 };

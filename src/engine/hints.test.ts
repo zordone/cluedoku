@@ -4,6 +4,7 @@ import { en } from '../i18n/en';
 import { hu } from '../i18n/hu';
 import type { Cell } from './grid';
 import { placeNext } from './hints';
+import { fromCode } from './seed';
 import { checkHints } from './testing';
 import { PEOPLE } from './types';
 
@@ -39,4 +40,14 @@ test('a clue about somebody who is not placed says what is wrong with the red ce
     .toEqual(['Cecil was exactly 1 row south of Victoria. Cecil in row 8 would put Victoria in row 7, but Gloria is already there.']);
   expect(reasons.map((r) => hu.hintText(r, puzzle)))
     .toEqual(['Cirill: „Pontosan 1 sorral délre volt Viktóriától.” Ha Cirill a 8. sorban lenne, akkor Viktória a 7. sorban lenne, de ott már Gizella van.']);
+});
+
+test('only what matters for the step is explained', () => {
+  const puzzle = generatePuzzle(fromCode('1r6hslhdi')!);
+  const { person, steps } = placeNext(puzzle, new Array(PEOPLE).fill(null));
+  expect(puzzle.people[person].name).toBe('Celeste');
+  expect(steps[1].basis.map((x) => x.reasons.map((r) => en.hintText(r, puzzle)))).toEqual([
+    ['Felix was exactly 2 columns east of Helena. Helena in column 8 would put Felix outside the board.'],
+    ["Helena was exactly 3 columns east of Victoria. Victoria in column 5 would put Helena in column 8, but Helena can't be there."],
+  ]);
 });
