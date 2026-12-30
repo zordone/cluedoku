@@ -33,10 +33,11 @@
   .print-root .room-name { fill: #000; stroke: #fff; font: 700 15px 'Nunito Variable', sans-serif; }
   .print-root .window-pane { fill: #fff; stroke: #000; stroke-width: 3; }
   .print-root .window-bar { stroke: #000; stroke-width: 3; }
-  .print-root .obj { stroke: #777; stroke-width: 2.5; }
+  .print-root .obj { stroke: #333; stroke-width: 2.5; }
   .print-root .obj :is(.a, .b, .c, .book1, .book2, .pillow, .warm) { fill: #fff; }
-  .print-root .obj :is(.line, .spokes, .ring) { stroke: #777; stroke-width: 2.5; }
-  /* People can be on these, so they are lighter: pencil marks go on top. */
+  .print-root .obj :is(.line, .spokes, .ring) { stroke: #333; stroke-width: 2.5; }
+  /* People can be on these, so they are lighter: pencil marks go on top. Less so in the list, where they are small. */
+  .print-root :is(.obj.open, .obj.open :is(.line, .spokes, .ring)) { stroke: #777; }
   .print-root .p-board :is(.obj.open, .obj.open :is(.line, .spokes)) { stroke: #aaa; }
   /* Two cells wide, so half the scale of the others in the list. */
   .print-root .p-objects :is(.obj.wide, .obj.wide :is(.line, .spokes)) { stroke-width: 5; }
