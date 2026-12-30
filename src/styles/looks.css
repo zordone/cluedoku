@@ -102,5 +102,12 @@
 :root[data-theme=dark] .obj-rug { --oa: #85607c !important; --ob: #6b4d66 !important; --oc: #a87f9c !important; }
 :root[data-theme=dark] .obj-sofa { --oa: #b5647a !important; --ob: #944f67 !important; --oc: #834459 !important; }
 :root[data-theme=dark] .obj-bed { --oa: #5a70b0 !important; --ob: #7f7c9c !important; --oc: #4a5c98 !important; }
-@media screen { :root[data-theme=dark] .obj-bed .pillow { fill: #a5a0ba; } }
+@media screen { :root[data-theme=dark] .obj.open .pillow { fill: #a5a0ba; } }
 :root[data-theme=dark] .obj-chair { --oa: #b0744f !important; --ob: #8c5a44 !important; --oc: #7d4e38 !important; }
+:root[data-theme=dark] :is(.obj-bathtub, .obj-toilet) { --oa: #8b98b0 !important; --ob: #4c7c98 !important; --oc: #5d6c86 !important; }
+:root[data-theme=dark] .obj-car { --oa: #a85a56 !important; --ob: #5d8796 !important; --oc: #37324c !important; }
+:root[data-theme=dark] .obj-treadmill { --oa: #70779c !important; --ob: #4b4869 !important; --oc: #6a668a !important; }
+:root[data-theme=dark] .obj-deckchair { --oa: #4f8a80 !important; --ob: #8b8779 !important; --oc: #75583e !important; }
+:root[data-theme=dark] .obj-rockingHorse { --oa: #a37d58 !important; --oc: #7a5236 !important; }
+:root[data-theme=dark] .obj-lifeboat { --oa: #a8603f !important; --ob: #8a7663 !important; --oc: #7a4a30 !important; }
+:root[data-theme=dark] .obj-wheelchair { --oa: #5a86b3 !important; --ob: #a9c0d8 !important; --oc: #8590b0 !important; }

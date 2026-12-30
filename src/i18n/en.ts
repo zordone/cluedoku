@@ -6,10 +6,23 @@ const landmarks: Record<Landmark, string> = {
   chair: 'chair', sofa: 'sofa', bed: 'bed', rug: 'rug', table: 'table', bookshelf: 'bookshelf',
   plant: 'plant', tv: 'TV', lamp: 'lamp', stove: 'stove', sink: 'sink', piano: 'piano',
   barrel: 'barrel', clock: 'clock', statue: 'statue', safe: 'safe', window: 'window',
+  bathtub: 'bathtub', toilet: 'toilet', car: 'car', treadmill: 'treadmill', deckchair: 'deckchair',
+  rockingHorse: 'rocking horse', lifeboat: 'lifeboat', wheelchair: 'wheelchair', washer: 'washing machine',
+  fridge: 'fridge', fireplace: 'fireplace', poolTable: 'pool table', chest: 'treasure chest', armour: 'suit of armour',
+  workbench: 'workbench', aquarium: 'aquarium', fountain: 'fountain', telescope: 'telescope',
+  sarcophagus: 'sarcophagus', skeleton: 'dinosaur skeleton', spotlight: 'spotlight', costumes: 'costume rack',
+  wheel: "ship's wheel", medicine: 'medicine cabinet',
 };
-const a = (x: Landmark) => `a ${landmarks[x]}`;
-const ON_VERB: Partial<Record<ObjectKind, string>> = { chair: 'sitting', sofa: 'sitting', bed: 'lying', rug: 'standing' };
-const inRoom = (room: string) => `in the ${room.charAt(0).toLowerCase()}${room.slice(1)}`;
+const a = (x: Landmark) => `${/^[aeiou]/.test(landmarks[x]) ? 'an' : 'a'} ${landmarks[x]}`;
+const VERB: Partial<Record<ObjectKind, string>> = {
+  chair: 'sitting', sofa: 'sitting', bed: 'lying', rug: 'standing', bathtub: 'lying', toilet: 'sitting', car: 'sitting',
+  treadmill: 'standing', deckchair: 'lying', rockingHorse: 'sitting', lifeboat: 'sitting', wheelchair: 'sitting',
+};
+/** "on a chair", but "in a car". */
+const on = (x: ObjectKind) => `${['bathtub', 'car', 'lifeboat', 'wheelchair'].includes(x) ? 'in' : 'on'} ${a(x)}`;
+const OUTSIDE = ['Stage', 'Bridge', 'Sun deck', 'Boat deck', 'Terrace'];
+const inRoom = (room: string) =>
+  `${OUTSIDE.includes(room) ? 'on' : 'in'} the ${/^(Egyptian|X-)/.test(room) ? room : room.charAt(0).toLowerCase() + room.slice(1)}`;
 
 /** The part after "He was" / "She was". */
 const phrase = (s: Statement, scene: Scene, people: readonly Person[]): string => {
@@ -18,11 +31,11 @@ const phrase = (s: Statement, scene: Scene, people: readonly Person[]): string =
     case 'inRow': return `in row ${s.row + 1}`;
     case 'inCol': return `in column ${s.col + 1}`;
     case 'corner': return 'in a corner of a room';
-    case 'on': return `${ON_VERB[s.kind]} on ${a(s.kind)}`;
-    case 'onFloor': return 'not on any furniture or rug';
+    case 'on': return `${VERB[s.kind]} ${on(s.kind)}`;
+    case 'onFloor': return 'standing on the bare floor';
     case 'beside': return `beside ${a(s.what)}`;
     case 'notBeside': return `not beside ${a(s.what)}`;
-    case 'onlyOn': return `the only person on ${a(s.kind)}`;
+    case 'onlyOn': return `the only person ${on(s.kind)}`;
     case 'onlyBeside': return `the only person beside ${a(s.what)}`;
     case 'sameRoom': return `in the same room as ${people[s.who].name}`;
     case 'notSameRoom': return `not in the same room as ${people[s.who].name}`;
@@ -34,7 +47,7 @@ const phrase = (s: Statement, scene: Scene, people: readonly Person[]): string =
     }
     case 'alone': return 'alone in a room';
     case 'roomCount': return `one of exactly ${s.count} people in a room`;
-    case 'sharesWithOn': return `sharing a room with someone on ${a(s.kind)}`;
+    case 'sharesWithOn': return `sharing a room with someone ${on(s.kind)}`;
     case 'sharesWithBeside': return `sharing a room with someone beside ${a(s.what)}`;
   }
 };
@@ -126,8 +139,8 @@ export const en = {
     '"Further north" is any row above. North is up.',
     'A corner is a cell with walls on two touching sides.',
   ],
-  openObjects: 'People can be on these',
-  blockedObjects: 'Nobody can be on these',
+  openObjects: 'People can be here',
+  blockedObjects: 'Nobody can be here',
   keys: 'Right-click crosses out a cell. On the board, use the arrow keys, a letter to place that person, '
     + 'Shift and a letter for a note, X to cross out, and Backspace to clear. '
     + 'The check mark next to somebody on the board crosses out the rest of their row and column. '
@@ -228,8 +241,8 @@ export const en = {
   printSolution: 'Add the solution on a second page',
 
   paper: {
-    openObjects: 'People can be on',
-    blockedObjects: 'Nobody can be on',
+    openObjects: 'People can be here',
+    blockedObjects: 'Nobody can be here',
     murdererWas: 'The murderer was',
     solution: (title: string): string => `Solution: ${title}`,
     answer: (murderer: string, room: string): string => `The murderer was ${murderer}, ${inRoom(room)}.`,

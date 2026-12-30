@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
+// Puzzles from earlier versions, kept because the generator would make different ones now.
+import fixtures from './fixtures.json';
 import { generatePuzzle } from './generate';
 import { en } from '../i18n/en';
 import { hu } from '../i18n/hu';
 import type { Cell } from './grid';
 import { placeNext } from './hints';
-import { fromCode } from './seed';
 import { checkHints } from './testing';
-import { PEOPLE } from './types';
+import { PEOPLE, type Puzzle } from './types';
 
 test.each([5, 35, 70])('hints for difficulty %i lead to the solution', (difficulty) => {
   for (const seed of ['one', 'two', 'three']) checkHints(generatePuzzle({ seed, difficulty, allowGuessing: false }));
@@ -30,7 +31,7 @@ test('two conditions in one clue are two steps, each about its own cells', () =>
 });
 
 test('a clue about somebody who is not placed says what is wrong with the red cells', () => {
-  const puzzle = generatePuzzle({ seed: 'w4q03b', difficulty: 0, allowGuessing: false });
+  const puzzle = fixtures.cecil as Puzzle;
   const at = puzzle.solution.map((c, p) => ('BDGH'.includes(puzzle.people[p].initial) ? c : null));
   const { person, steps } = placeNext(puzzle, at);
   expect(puzzle.people[person].name).toBe('Cecil');
@@ -43,7 +44,7 @@ test('a clue about somebody who is not placed says what is wrong with the red ce
 });
 
 test('only what matters for the step is explained', () => {
-  const puzzle = generatePuzzle(fromCode('1r6hslhdi')!);
+  const puzzle = fixtures.celeste as Puzzle;
   const { person, steps } = placeNext(puzzle, new Array(PEOPLE).fill(null));
   expect(puzzle.people[person].name).toBe('Celeste');
   expect(steps[1].basis.map((x) => x.reasons.map((r) => en.hintText(r, puzzle)))).toEqual([

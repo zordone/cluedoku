@@ -1,0 +1,14 @@
+/* Only for gallery.html, which isn't part of the published app. */
+.gallery { padding: 20px 28px; }
+.gallery header { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 12px 0; background: var(--bg); }
+.gallery header div { display: flex; gap: 8px; }
+.gallery label { display: flex; align-items: center; gap: 10px; }
+.gallery h2 { margin: 22px 0 12px; }
+.gallery ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px; }
+.gallery li { display: flex; flex-direction: column; justify-content: space-between; padding: 14px; border: var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-small); }
+.gallery .sizes { display: flex; align-items: flex-end; gap: 10px; margin: auto 0 0; }
+.gallery .sizes svg { display: block; flex: none; border-radius: 6px; }
+.gallery.detailed ul { align-items: flex-start; }
+.gallery.detailed li { min-width: 340px; }
+.gallery h3 { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.gallery p { width: 0; min-width: 100%; margin: 2px 0; font-size: 14px; color: var(--soft-ink); }

@@ -65,7 +65,7 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 
 .obj { stroke: var(--obj-line); stroke-width: var(--obj-width); stroke-linejoin: round; }
 .obj .a { fill: var(--oa); } .obj .b { fill: var(--ob); } .obj .c { fill: var(--oc); }
-.obj .book1 { fill: #f2a3b3; } .obj .book2 { fill: #a5d8c5; } .obj .pillow { fill: #fff3d6; }
+.obj .book1 { fill: #f2a3b3; } .obj .book2 { fill: #a5d8c5; } .obj .pillow { fill: #fff3d6; } .obj .warm { fill: #f9c266; }
 .obj .line, .obj .spokes, .obj .ring { fill: none; stroke: var(--oc); stroke-width: 5; stroke-linecap: round; }
 .obj .spokes { stroke: var(--ob); }
 

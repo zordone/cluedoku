@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { NAMES as ENGLISH_NAMES } from '../engine/generate';
-import { THEMES } from '../engine/scene';
+import { OCCUPIABLE, THEMES } from '../engine/scene';
 import type { Person, Scene, Statement } from '../engine/types';
 import { en } from './en';
 import { NAMES, ROOMS, TITLES, fromName, hu, withName } from './hu';
@@ -27,12 +27,12 @@ describe('everything the generator can produce is translated', () => {
 
 test('"with" for every name', () => {
   expect(Object.values(NAMES).map(withName)).toEqual([
-    'Artúrral', 'Ádámmal', 'Andrással', 'Ágotával', 'Annával', 'Andreával',
-    'Bernáttal', 'Barnabással', 'Balázzsal', 'Beátával', 'Bellával', 'Brigittával',
-    'Cipriánnal', 'Cirillel', 'Cézárral', 'Cintiával', 'Celinával', 'Cecíliával',
+    'Aladárral', 'Attilával', 'Andrással', 'Ágnessel', 'Annával', 'Andreával',
+    'Bélával', 'Barnabással', 'Balázzsal', 'Beátával', 'Barbarával', 'Brigittával',
+    'Csabával', 'Cirillel', 'Cézárral', 'Cintiával', 'Csillával', 'Cecíliával',
     'Dezsővel', 'Dénessel', 'Dáviddal', 'Dalmával', 'Dórával', 'Diánával',
-    'Ernővel', 'Edével', 'Endrével', 'Edittel', 'Eleonórával', 'Eszterrel',
-    'Ferenccel', 'Frigyessel', 'Fülöppel', 'Flórával', 'Fannival', 'Franciskával',
+    'Ernővel', 'Edével', 'Endrével', 'Edittel', 'Erikával', 'Eszterrel',
+    'Ferenccel', 'Frigyessel', 'Fülöppel', 'Flórával', 'Fannival', 'Felíciával',
     'Gézával', 'Gáborral', 'Gergővel', 'Grétával', 'Gizellával', 'Gabriellával',
     'Henrikkel', 'Hugóval', 'Hunorral', 'Hajnalkával', 'Hannával', 'Helgával',
     'Viktorral', 'Vincével', 'Vilmossal', 'Viktóriával', 'Violával', 'Verával',
@@ -44,7 +44,7 @@ test('"from"', () => {
 });
 
 describe('clues', () => {
-  const scene = { rooms: [{ name: 'Kitchen' }, { name: 'Dining room' }] } as Scene;
+  const scene = { rooms: [{ name: 'Kitchen' }, { name: 'Dining room' }, { name: 'Sun deck' }, { name: 'Egyptian hall' }] } as Scene;
   const people = ['Alice', 'Basil'].map((name): Person => ({ name, initial: name[0], pronoun: 'she', look: 0 }));
   test.each<[Statement[], string]>([
     [[{ type: 'inRoom', room: 0 }], 'A konyhában volt.'],
@@ -53,11 +53,28 @@ describe('clues', () => {
     [[{ type: 'inCol', col: 1 }], 'A 2. oszlopban volt.'],
     [[{ type: 'on', kind: 'bed' }], 'Egy ágyon feküdt.'],
     [[{ type: 'onlyOn', kind: 'chair' }], 'Csak ő ült széken.'],
+    [[{ type: 'on', kind: 'car' }], 'Egy autóban ült.'],
+    [[{ type: 'onlyOn', kind: 'bathtub' }], 'Csak ő feküdt kádban.'],
     [[{ type: 'aloneWith', who: 1 }], 'Kettesben volt egy helyiségben Balázzsal.'],
     [[{ type: 'exactDirection', who: 1, dir: 'north', distance: 2 }], 'Pontosan 2 sorral északra volt Balázstól.'],
     [[{ type: 'direction', who: 1, dir: 'west' }, { type: 'notBeside', what: 'plant' }],
       'Nyugatabbra volt, mint Balázs, és egyetlen növény mellett sem volt.'],
   ])('%j', (clue, expected) => expect(hu.clue(0, clue, scene, people)).toBe(expected));
+
+  test.each<[Statement, string]>([
+    [{ type: 'on', kind: 'chair' }, 'She was sitting on a chair.'],
+    [{ type: 'on', kind: 'car' }, 'She was sitting in a car.'],
+    [{ type: 'onlyOn', kind: 'bathtub' }, 'She was the only person in a bathtub.'],
+    [{ type: 'beside', what: 'aquarium' }, 'She was beside an aquarium.'],
+    [{ type: 'inRoom', room: 2 }, 'She was on the sun deck.'],
+    [{ type: 'inRoom', room: 3 }, 'She was in the Egyptian hall.'],
+  ])('English: %j', (s, expected) => expect(en.clue(0, [s], scene, people)).toBe(expected));
+
+  test('there are words for being on or in every object that allows it', () => {
+    for (const kind of OCCUPIABLE) {
+      for (const text of [en, hu]) expect(text.clue(0, [{ type: 'on', kind }], scene, people), kind).not.toMatch(/undefined/);
+    }
+  });
 
   test('it stays clear who a statement is about', () => {
     const clue: Statement[] = [{ type: 'sharesWithBeside', what: 'plant' }, { type: 'beside', what: 'table' }];

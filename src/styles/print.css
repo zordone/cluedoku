@@ -34,12 +34,12 @@
   .print-root .window-pane { fill: #fff; stroke: #000; stroke-width: 3; }
   .print-root .window-bar { stroke: #000; stroke-width: 3; }
   .print-root .obj { stroke: #777; stroke-width: 2.5; }
-  .print-root .obj :is(.a, .b, .c, .book1, .book2, .pillow) { fill: #fff; }
+  .print-root .obj :is(.a, .b, .c, .book1, .book2, .pillow, .warm) { fill: #fff; }
   .print-root .obj :is(.line, .spokes, .ring) { stroke: #777; stroke-width: 2.5; }
   /* People can be on these, so they are lighter: pencil marks go on top. */
-  .print-root .p-board :is(.obj-chair, .obj-sofa, .obj-bed, .obj-rug, .obj-bed .line) { stroke: #aaa; }
+  .print-root .p-board :is(.obj.open, .obj.open :is(.line, .spokes)) { stroke: #aaa; }
   /* Two cells wide, so half the scale of the others in the list. */
-  .print-root .p-objects :is(.obj-sofa, .obj-bed, .obj-piano, .obj-bed .line) { stroke-width: 5; }
+  .print-root .p-objects :is(.obj.wide, .obj.wide :is(.line, .spokes)) { stroke-width: 5; }
   .print-root .p-board .obj-rug .b { display: none; }
   .print-root .p-board .obj-rug .ring { stroke: #bbb; stroke-dasharray: 6 6; }
   .print-root .avatar { stroke: #000; stroke-width: 2.5; }

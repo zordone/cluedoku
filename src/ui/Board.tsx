@@ -88,8 +88,12 @@ export const RoomNames = memo(({ scene }: { scene: Scene }) => {
     <g className="room-names">
       {labelCells(scene).map((c, room) => {
         const underWindow = scene.windows.some((w) => w.cell === c && w.side === 'N');
+        const isInside = (x: Cell) => rowOf(x) === rowOf(c) && scene.roomOf[x] === room;
+        // Without room to the right, a long name grows to the left.
+        const atRight = !isInside(c + 1) && isInside(c - 1);
         return (
-          <text key={room} className="room-name" x={colOf(c) * 100 + 10} y={rowOf(c) * 100 + (underWindow ? 25 : 22)}>
+          <text key={room} className="room-name" y={rowOf(c) * 100 + (underWindow ? 25 : 22)}
+            {...(atRight ? { x: colOf(c) * 100 + 90, textAnchor: 'end' } : { x: colOf(c) * 100 + 10 })}>
             {t.room(scene.rooms[room].name)}
           </text>
         );

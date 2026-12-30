@@ -3,7 +3,10 @@ import type { Cell, Side } from './grid';
 export type ObjectKind =
   | 'chair' | 'sofa' | 'bed' | 'rug'
   | 'table' | 'bookshelf' | 'plant' | 'tv' | 'lamp' | 'stove'
-  | 'sink' | 'piano' | 'barrel' | 'clock' | 'statue' | 'safe';
+  | 'sink' | 'piano' | 'barrel' | 'clock' | 'statue' | 'safe'
+  | 'bathtub' | 'toilet' | 'car' | 'treadmill' | 'deckchair' | 'rockingHorse' | 'lifeboat' | 'wheelchair'
+  | 'washer' | 'fridge' | 'fireplace' | 'poolTable' | 'chest' | 'armour' | 'workbench' | 'aquarium'
+  | 'fountain' | 'telescope' | 'sarcophagus' | 'skeleton' | 'spotlight' | 'costumes' | 'wheel' | 'medicine';
 
 /** Anything a clue can say someone is beside. */
 export type Landmark = ObjectKind | 'window';

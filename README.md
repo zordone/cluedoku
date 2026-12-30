@@ -14,7 +14,7 @@ It's free, there is nothing to install and no sign-up, and you never run out of 
 - Every clue is true.
 - The murderer was **alone in a room with the victim**.
 
-People can be on chairs, sofas, beds and rugs, but not on any other furniture. That's all you need to start. The finer points, like what counts as "beside", are listed below the board.
+People can be on some of the furniture, like chairs, beds and rugs, or in a car or a bathtub, but not on tables or shelves. The list below the board shows what's possible, along with the finer points, like what counts as "beside".
 
 ## How to play
 
@@ -33,6 +33,7 @@ The clock only starts with your first click on the board, so take your time read
 ## Make it yours
 
 - **Easy or fiendish:** choose any difficulty from 0 to 100. Every puzzle has exactly one solution, and you never have to guess unless you allow it.
+- **Seven crime scenes:** a country manor, an office, a seaside hotel, a museum, a theatre, a cruise ship and a hospital.
 - **Challenge a friend:** **Share** gives you a link to the very same puzzle.
 - **Pen and paper:** **Print** puts the puzzle on a single page that's light on ink. The solution is optional.
 - **Three looks:** Dollhouse, Sticker book and Toy box, each in light and dark.
