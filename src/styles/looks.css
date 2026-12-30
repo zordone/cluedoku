@@ -260,7 +260,7 @@
   [data-look=felt] h1 { font-size: 36px; color: var(--accent); text-shadow: 0 1px 0 #fff6, 0 3px 0 #0003; letter-spacing: .01em; }
   [data-look=felt] :is(.clue, .memo, .board-frame, dialog, .accuse, button:not(.clue-main, .tick), .message, .picker) { background-image: var(--fuzz); }
   [data-look=felt] button:not(.clue-main, .tick) { position: relative; padding-inline: 15px; }
-  [data-look=felt] .picker button { padding: 0; }
+  [data-look=felt] :is(.picker button, button.round) { padding: 0; }
   /* Stitches just inside the edge. */
   [data-look=felt] :is(.clue, button:not(.clue-main, .tick))::after { content: ''; position: absolute; inset: 4px; border: 2px dashed var(--sew); border-radius: calc(var(--radius) - 4px); pointer-events: none; }
   [data-look=felt] button.round::after { border-radius: 50%; }
