@@ -228,6 +228,14 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   };
 
   const allPlaced = marks.at.every((c) => c !== null);
+  const asking = playing && allPlaced;
+  // On a small screen, the question and the messages can appear outside of what's visible.
+  const statusArea = useRef<HTMLDivElement>(null);
+  const showStatus = () => statusArea.current?.scrollIntoView({
+    block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
+  useEffect(() => { if (asking) showStatus(); }, [asking]);
+  useEffect(() => { if (message) showStatus(); }, [message]);
   const objects = objectsIn(scene);
   const crimeRoom = scene.rooms[scene.roomOf[puzzle.solution[VICTIM]]].name;
   const allGood = message?.kind === 'mistakes' && message.count === 0;
@@ -285,7 +293,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
             </div>
             <Toggle checked={prefs.autoCross} onChange={(autoCross) => setPrefs({ ...prefs, autoCross })}>{t.autoX}</Toggle>
           </div>
-          <div className="status">
+          <div className="status" ref={statusArea}>
             <div aria-live="polite">
               {message && <p key={messageText} className={`message${allGood ? '' : ' bad'}`}>{messageText}</p>}
               {!playing && (
@@ -294,7 +302,7 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
                 </p>
               )}
             </div>
-            {playing && allPlaced && (
+            {asking && (
               <div className="accuse">
                 <h3>{t.whoDidIt}</h3>
                 <div>

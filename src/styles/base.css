@@ -39,7 +39,7 @@ button.round { width: 42px; padding: 0; border-radius: 50%; }
 .play { --side-min: 420px; --board: max(440px, min(100dvh - 90px, 100vw - 90px - var(--side-min))); display: grid; grid-template-columns: var(--board) minmax(0, 1fr); gap: 24px; }
 .stage { align-self: start; }
 .side { display: flex; flex-direction: column; gap: 12px; }
-.status { display: grid; gap: 12px; }
+.status { display: grid; gap: 12px; scroll-margin: 14px; }
 .status:not(:has(p, .accuse)) { display: none; }
 .case { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
 .case h2 { font-size: 24px; }
