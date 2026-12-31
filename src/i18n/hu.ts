@@ -316,7 +316,7 @@ const clause = (s: Statement, scene: Scene, people: readonly Person[]): string =
     case 'alone': return 'egyedül volt egy helyiségben';
     case 'roomCount': return `vele együtt pontosan ${PEOPLE_COUNT[s.count]} voltak a helyiségben`;
     case 'sharesWithOn': return `volt vele a helyiségben valaki, aki egy ${ON[s.kind]!.join(' ')}`;
-    case 'sharesWithBeside': return `volt vele a helyiségben valaki, aki egy ${landmarks[s.what]} mellett állt`;
+    case 'sharesWithBeside': return `volt vele a helyiségben valaki, aki egy ${landmarks[s.what]} mellett volt`;
   }
 };
 

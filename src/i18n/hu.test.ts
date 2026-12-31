@@ -80,6 +80,6 @@ describe('clues', () => {
     const clue: Statement[] = [{ type: 'sharesWithBeside', what: 'plant' }, { type: 'beside', what: 'table' }];
     expect(en.clue(0, clue, scene, people)).toBe('She was beside a table, and sharing a room with someone beside a plant.');
     expect(hu.clue(0, clue, scene, people))
-      .toBe('Egy asztal mellett volt, és volt vele a helyiségben valaki, aki egy növény mellett állt.');
+      .toBe('Egy asztal mellett volt, és volt vele a helyiségben valaki, aki egy növény mellett volt.');
   });
 });
