@@ -199,6 +199,10 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor:
 .hint-text details > div { margin-top: 10px; }
 .hint-basis { display: flex; width: 100%; margin-top: 8px; padding: 8px 12px; gap: 10px; align-items: flex-start; justify-content: flex-start; text-align: left; white-space: normal; font-weight: 500; line-height: 1.35; box-shadow: none; background: var(--bg); }
 .hint-basis svg { flex: none; }
+/* One reason for several people, each of whom can be shown on the board. */
+.hint-basis.group { flex-direction: column; border: var(--border); border-radius: var(--radius); }
+.hint-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.hint-people button { padding: 3px 8px; box-shadow: none; }
 .hint-head { display: flex; align-items: center; gap: 12px; }
 .hint-head svg { flex: none; }
 .hint-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; }
@@ -206,10 +210,15 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); cursor:
 .hint-legend i { width: 20px; height: 20px; border-radius: 5px; border: 2px solid; }
 .hint-legend .open { background: #58c97a80; border-color: #258a48; }
 .hint-legend .gone { background: #f0607880; border-color: #b52f48; }
+.hint-legend .blocked { background: #ffc93c40; border-color: #e09a00; border-style: dashed; }
 .hint-cell { stroke-width: 5; }
 .hint-cell.open { fill: #58c97a80; stroke: #258a48; }
 .hint-cell.gone { fill: #f0607880; stroke: #b52f48; stroke-linecap: round; }
 .hint-cell.gone path { stroke-width: 9; }
+.hint-tried { opacity: .6; }
+.hint-cell.blocked { fill: #ffc93c40; stroke: #e09a00; stroke-linecap: round; }
+.hint-cell.blocked rect { stroke-dasharray: 12 9; }
+.hint-cell.blocked path { stroke-width: 9; }
 /* Everything needed to compare results is on here, so it has to stay readable in a screenshot. */
 .win .dialog-body > :not(.confetti) { position: relative; }
 .record { display: flex; align-items: center; gap: 10px; font: var(--title-weight) 22px/1.2 var(--font-title); animation: pop .5s .25s cubic-bezier(.3, 1.8, .5, 1) backwards; }

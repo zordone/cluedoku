@@ -1,4 +1,4 @@
-import type { Axis, Reason, Said, Why } from '../engine/hints';
+import type { Axis, Plain, Said, WhatIf, Why } from '../engine/hints';
 import { type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement } from '../engine/types';
 import { inReadingOrder } from './order';
 
@@ -80,7 +80,7 @@ const whyText = (w: Why, x: string, y: string, { scene, people }: Puzzle): strin
 };
 
 /** One reason in the solution. */
-const hint = (r: Reason, puzzle: Puzzle): string => {
+const hint = (r: Plain, puzzle: Puzzle): string => {
   const { scene, people } = puzzle;
   const name = (p: PersonId) => people[p].name;
   const said = (p: PersonId, clue: Said) => `${name(p)} was ${clue ? phrase(clue, scene, people) : 'alone in a room with the murderer'}`;
@@ -105,13 +105,31 @@ const hint = (r: Reason, puzzle: Puzzle): string => {
       const crossing = lineName(r.axis === 'row' ? 'col' : 'row', r.crossing);
       return `In ${lineName(r.axis, r.lines)}, the only cells left are in ${crossing}. Whoever is there fills ${crossing}, so nobody can be anywhere else in ${r.crossing.length > 1 ? 'those' : 'it'}.`;
     }
-    case 'whatIf': {
-      const clash = r.clash.type === 'nowhere' ? `there would be no cell left for ${name(r.clash.p)}`
-        : `nobody could be in ${lineName(r.clash.axis, [r.clash.line])}`;
-      return `Suppose ${name(r.p)} was in ${r.cells.map(cellName).join(' or ')}. Then ${r.then.length ? 'sooner or later ' : ''}${clash}. So ${name(r.p)} wasn't there.`;
-    }
     case 'try': return `This is where guessing starts: logic alone leaves several cells for ${name(r.p)}, and only one of them leads to a solution.`;
   }
+};
+
+/** What goes wrong when somebody is in a cell: where that is, what follows from it, and why it's impossible. */
+const attempt = ({ p, cells, then, clash }: WhatIf, puzzle: Puzzle): { start: string; steps: string[]; end: string } => {
+  const { scene, people } = puzzle;
+  const { name } = people[p];
+  const step = (r: Plain): string => {
+    if (r.type !== 'noPartner' || !r.clue) return hint(r, puzzle);
+    const where = r.clue.type === 'sharesWithOn' ? on(r.clue.kind) : r.clue.type === 'sharesWithBeside' ? `beside ${a(r.clue.what)}` : '';
+    return `Then nobody else could be ${where} ${list(r.rooms.map((i) => inRoom(scene.rooms[i].name)), 'or')}, but ${people[r.p].name}'s clue needs somebody there${r.p === p ? '' : `. So ${people[r.p].name} couldn't be there either`}.`;
+  };
+  const end = (): string => {
+    const so = `${name} wasn't there.`;
+    if (clash.type === 'emptyLine') return `Then nobody could be in ${lineName(clash.axis, [clash.line])}, so ${so}`;
+    if (clash.p !== p) return `Then there would be no cell left for ${people[clash.p].name}, so ${so}`;
+    // The last step is about their own cell. Some of them say it all.
+    return ['noPartner', 'pair', 'notInRoom'].includes(then[then.length - 1]?.type) ? `So ${so}`
+      : `That rules out the very cell${cells.length > 1 ? 's' : ''} we tried, so ${so}`;
+  };
+  const steps = then.map(step);
+  // Without this, what follows would read like something we know.
+  const lead = steps.length && !steps[0].startsWith('Then') ? ' Then this would follow:' : '';
+  return { start: `Suppose ${name} was in ${cells.map(cellName).join(' or ')}.${lead}`, steps, end: end() };
 };
 
 /**
@@ -185,7 +203,8 @@ export const en = {
   hintGone: 'Just ruled out',
   hintGreen: (name: string): string => `So ${name} has to be in one of the green cells.`,
   hintRed: 'That rules out the red cells.',
-  hintTry: (name: string): string => `Try ${name} in the red cells, one after the other. Every time, something becomes impossible.`,
+  hintTry: (name: string): string => `${name} can't be in any of the red cells: each of them makes something impossible. Click a reason to see it on the board.`,
+  hintBlocked: 'Would become impossible',
   hintPlaced: (name: string, cell: number): string => `Only one cell is left, so this is where ${name} was: ${cellName(cell)}.`,
   hintWhy: 'How do we know?',
   hintShow: 'Click somebody to see their cells on the board.',
@@ -195,6 +214,7 @@ export const en = {
   next: 'Next',
   close: 'Close',
   hintText: hint,
+  hintAttempt: attempt,
   reveal: 'Reveal',
   revealQuestion: 'Give up?',
   autoX: 'Cross out rows and columns for me',

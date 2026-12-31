@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Cell, colOf, rowOf } from '../engine/grid';
-import { type Finding, type Placement, type Reason, placeNext } from '../engine/hints';
+import { type Change, type Placement, type Reason, type WhatIf, placeNext } from '../engine/hints';
 import { type Puzzle, VICTIM } from '../engine/types';
 import { useText } from '../i18n';
 import { Avatar, AvatarShape } from '../icons/Avatar';
@@ -30,7 +30,9 @@ export const HintDialog = ({ puzzle, at, onSee, onClose }: {
 
   const [view, setView] = useState<View>(() => ({ found: withNext([]), index: 0, step: 0 }));
   /** Somebody else whose cells are on the board for the moment. */
-  const [other, setOther] = useState<Finding | null>(null);
+  const [other, setOther] = useState<Change | null>(null);
+  /** Which of the attempts in this step is on the board. */
+  const [tried, setTried] = useState(0);
   const { found, index, step } = view;
   const now = found.at(index);
   const isFirst = index === 0 && step === 0;
@@ -42,6 +44,7 @@ export const HintDialog = ({ puzzle, at, onSee, onClose }: {
     if (by === 1 && !now) return;
     if (by === -1 && isFirst) return;
     setOther(null);
+    setTried(0);
     if (now && step + by >= 0 && step + by < now.steps.length) setView({ ...view, step: step + by });
     else if (by === -1) setView({ ...view, index: index - 1, step: found[index - 1].steps.length - 1 });
     else setView({ found: index + 1 < found.length ? found : withNext(found), index: index + 1, step: 0 });
@@ -67,14 +70,16 @@ export const HintDialog = ({ puzzle, at, onSee, onClose }: {
   const last = now && step === now.steps.length - 1;
   if (last && !other) placed[now.person] = solution[now.person];
 
-  const reasons = (list: Reason[]) => list.map((r, i) => (
-    <div key={i}>
-      <p>{t.hintText(r, puzzle)}</p>
-      {r.type === 'whatIf' && r.then.length > 0 && <ol>{r.then.map((x, j) => <li key={j}>{t.hintText(x, puzzle)}</li>)}</ol>}
-    </div>
-  ));
-  const trying = current?.reasons[0].type === 'whatIf';
-  const details = current ? current.basis.length + (trying ? current.reasons.reduce((n, r) => n + 1 + (r.type === 'whatIf' ? r.then.length : 0), 0) : 0) : 0;
+  const attempts = (current?.reasons ?? []).filter((r): r is WhatIf => r.type === 'whatIf');
+  /** Shown on the board, unless that shows somebody else. */
+  const attempt = other ? undefined : attempts.at(tried);
+
+  const attemptText = (r: WhatIf) => {
+    const { start, steps, end } = t.hintAttempt(r, puzzle);
+    return steps.length > 1 ? <>{start}<ol>{steps.map((x, i) => <li key={i}>{x}</li>)}</ol>{end}</> : [start, ...steps, end].join(' ');
+  };
+  const reasons = (list: Reason[]) => list.map((r, i) => <div key={i}>{r.type === 'whatIf' ? attemptText(r) : t.hintText(r, puzzle)}</div>);
+  const see = (x: Change) => setOther(x === other ? null : x);
 
   return (
     <Dialog open onClose={onClose} className="hint-dialog" label={t.hintTitle}>
@@ -85,8 +90,13 @@ export const HintDialog = ({ puzzle, at, onSee, onClose }: {
           {open.map((c) => <rect key={c} className="hint-cell open" transform={place(c)} x="5" y="5" width="90" height="90" rx="14" />)}
           {gone.map((c) => (
             <g key={c} className="hint-cell gone" transform={place(c)}>
-              <rect x="5" y="5" width="90" height="90" rx="14" /><path d="M36 36L64 64M64 36L36 64" />
+              <rect x="5" y="5" width="90" height="90" rx="14" />
+              {attempt?.cells.includes(c) ? <g className="hint-tried" transform="translate(5 3) scale(.9)"><AvatarShape person={people[attempt.p]} id={attempt.p} /></g>
+                : <path d="M36 36L64 64M64 36L36 64" />}
             </g>
+          ))}
+          {attempt?.blocked.map((c) => (
+            <g key={c} className="hint-cell blocked" transform={place(c)}><rect x="14" y="14" width="72" height="72" rx="12" /><path d="M36 36L64 64M64 36L36 64" /></g>
           ))}
           {placed.map((c, p) => c !== null && (
             <g key={p} transform={`${place(c)} translate(5 3) scale(.9)`}><g className="pop"><AvatarShape person={people[p]} id={p} /></g></g>
@@ -105,6 +115,7 @@ export const HintDialog = ({ puzzle, at, onSee, onClose }: {
             <ul className="hint-legend">
               <li><i className="open" />{t.hintOpen(people[shown.about].name)}</li>
               {gone.length > 0 && <li><i className="gone" />{t.hintGone}</li>}
+              {attempt && attempt.blocked.length > 0 && <li><i className="blocked" />{t.hintBlocked}</li>}
             </ul>
           )}
           <div className="hint-text" key={`${index} ${step}`} aria-live="polite">
@@ -112,20 +123,37 @@ export const HintDialog = ({ puzzle, at, onSee, onClose }: {
               <>
                 {/* Steps back while the board shows somebody else's cells. */}
                 <div className={`hint-main${other ? ' aside' : ''}`}>
-                  {trying ? <p>{t.hintTry(people[now.person].name)}</p> : reasons(current.reasons)}
+                  {attempts.length > 1 ? (
+                    <>
+                      <p>{t.hintTry(people[now.person].name)}</p>
+                      {attempts.map((r, i) => (
+                        <button key={i} className="hint-basis" aria-pressed={r === attempt} onClick={() => { setOther(null); setTried(i); }}><div>{attemptText(r)}</div></button>
+                      ))}
+                    </>
+                  ) : reasons(current.reasons)}
                   {last ? <p className="hint-result">{t.hintPlaced(people[now.person].name, solution[now.person])}</p>
-                    : !trying && <p>{onlyOpen ? t.hintGreen(people[now.person].name) : t.hintRed}</p>}
+                    : !attempts.length && <p>{onlyOpen ? t.hintGreen(people[now.person].name) : t.hintRed}</p>}
                 </div>
-                {details > 0 && (
-                  <details open={details <= SHORT}>
+                {current.basis.length > 0 && (
+                  <details open={current.basis.length <= SHORT}>
                     <summary>{t.hintWhy}</summary>
-                    {trying && reasons(current.reasons)}
-                    {current.basis.length > 0 && <p className="hint-tip">{t.hintShow}</p>}
-                    {current.basis.map((x, i) => (
-                      <button key={i} className="hint-basis" aria-pressed={x === other} onClick={() => setOther(x === other ? null : x)}>
-                        <Avatar person={people[x.about]} id={x.about} size={36} /><div>{reasons(x.reasons)}</div>
+                    <p className="hint-tip">{t.hintShow}</p>
+                    {current.basis.map(({ reasons: why, people: who }, i) => (who.length === 1 ? (
+                      <button key={i} className="hint-basis" aria-pressed={who[0] === other} onClick={() => see(who[0])}>
+                        <Avatar person={people[who[0].about]} id={who[0].about} size={36} /><div>{reasons(why)}</div>
                       </button>
-                    ))}
+                    ) : (
+                      <div key={i} className="hint-basis group">
+                        <div>{reasons(why)}</div>
+                        <div className="hint-people">
+                          {who.map((x) => (
+                            <button key={x.about} aria-pressed={x === other} aria-label={t.person(people[x.about].name)} title={t.person(people[x.about].name)} onClick={() => see(x)}>
+                              <Avatar person={people[x.about]} id={x.about} size={36} />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )))}
                   </details>
                 )}
               </>

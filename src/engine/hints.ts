@@ -37,10 +37,14 @@ export type Reason =
   | { type: 'groupOnly'; who: PersonId[]; axis: Axis; lines: number[] }
   /** All open cells of `lines` are in the crossing lines, which are then full. */
   | { type: 'crossing'; axis: Axis; lines: number[]; crossing: number[] }
-  /** Putting p in any of these cells leads to the same contradiction, by way of the `then` steps. */
-  | { type: 'whatIf'; p: PersonId; cells: Cell[]; then: Reason[]; clash: Clash }
+  | WhatIf
   /** No deduction left: of p's cells, only this one leads to a solution. */
   | { type: 'try'; p: PersonId; cell: Cell };
+
+/** Putting p in any of these cells leads to the same contradiction, by way of the `then` steps. `blocked` are the cells that shows on. */
+export interface WhatIf { type: 'whatIf'; p: PersonId; cells: Cell[]; then: Plain[]; clash: Clash; blocked: Cell[] }
+/** Any reason that isn't about trying something out. */
+export type Plain = Exclude<Reason, WhatIf>;
 
 export type Said = Statement | null;
 /** Why no cell for `other` goes with some cells for `about`. Being in one of the lines `mine` puts `other` in the matching one of `theirs`. */
@@ -57,16 +61,19 @@ export type Why =
   | { type: 'sameLine'; cells: Cell[] };
 export type Clash = { type: 'nowhere'; p: PersonId } | { type: 'emptyLine'; axis: Axis; line: number };
 
-/** Something that rules out cells for one person. */
-export interface Finding {
+/** What changes for one person. */
+export interface Change {
   about: PersonId;
-  reasons: Reason[];
   /** Cells left for them after this, and cells it rules out. For other people than the one to place, `gone` is only what matters. */
   open: Cell[];
   gone: Cell[];
 }
-/** One step of placing somebody. `basis` is what has to be known about other people first. */
-export interface HintStep extends Finding { basis: Finding[] }
+/** Something that rules out cells for one person. */
+export interface Finding extends Change { reasons: Reason[] }
+/** The same, but the reasons can go for several people. */
+export interface Fact { reasons: Reason[]; people: Change[] }
+/** One step of placing somebody. `basis` is what has to be known about other people first, each reason only once. */
+export interface HintStep extends Finding { basis: Fact[] }
 
 /** Everything it takes to place one person, given who is on the board already. The last step leaves one cell. */
 export interface Placement { person: PersonId; steps: HintStep[] }
@@ -405,7 +412,8 @@ interface Used {
   reason: Reason;
   /** The cells that matter. */
   cells: Cell[];
-  /** What it relies on, as positions in the list. */
+  /** The ruled out spots it relies on, and which others in the list rule those out. */
+  because: Spot[];
   needs: Set<number>;
 }
 /** The spots that have to be ruled out, or null if they aren't yet. */
@@ -449,12 +457,15 @@ const trim = (start: Uint8Array, entries: Entry[], goal: Goal): { used: Used[]; 
     const { entry, before } = runs[i];
     const mine = [...cells[i]].sort((a, b) => a - b);
     const { reason, because } = entry.focus(before, mine);
-    found.set(i, { entry, reason, cells: mine, needs: want(because) });
+    found.set(i, { entry, reason, cells: mine, because, needs: want(because) });
   }
   const order = [...found.keys()].sort((a, b) => a - b);
   const used = order.map((i) => ({ ...found.get(i)!, needs: new Set([...found.get(i)!.needs].map((j) => order.indexOf(j))) }));
   return { used, given: [...given.values()] };
 };
+
+/** Reasons that read the same are the same fact, whoever it is that they rule out cells for. */
+const factKey = (r: Reason): string => JSON.stringify(r.type === 'onlyOne' ? { ...r, type: 'clue' } : r);
 
 /** How hard one part of a proof is to follow. */
 const effort = ({ reason }: Used): number =>
@@ -470,7 +481,7 @@ const shorten = (start: Uint8Array, entries: Entry[], goal: Goal) => {
   return best;
 };
 
-interface Refuted { cell: Cell; then: Reason[]; clash: Clash; because: Spot[] }
+interface Refuted { cell: Cell; then: Plain[]; clash: Clash; blocked: Cell[]; because: Spot[] }
 
 /** What goes wrong when p is in this cell, or null if nothing does as far as the deductions above can tell. Only looks for a shorter chain if it's longer than `fine`, as that is slow. */
 const refute = (s: State, g: Geometry, clues: Clue[], p: PersonId, cell: Cell, fine = 0): Refuted | null => {
@@ -483,20 +494,35 @@ const refute = (s: State, g: Geometry, clues: Clue[], p: PersonId, cell: Cell, f
   if (!found) return null;
   const { clash, because } = found;
   const goal: Goal = (can) => (allOut(can, because) ? because : null);
-  const thenOf = (used: Used[]) => [...new Set(used.map((x) => x.reason))].filter((r) => r !== start);
+  const thenOf = (used: Used[]) => [...new Set(used.map((x) => x.reason))].filter((r): r is Plain => r !== start && r.type !== 'whatIf');
   let { used, given } = trim(s.can, t.log, goal)!;
   if (thenOf(used).length > fine) ({ used, given } = shorten(s.can, used.map((x) => x.entry), goal));
-  return { cell, clash, because: given, then: thenOf(used) };
+
+  /** Where it shows that something is impossible. */
+  const blocked = (): Cell[] => {
+    if (clash.type === 'emptyLine') return LINE_CELLS[clash.axis][clash.line].filter((c) => ALL_PEOPLE.some((q) => s.can[q * CELLS + c]));
+    if (clash.p !== p) return cellsFor(s, clash.p);
+    // Their own cell was ruled out, by the last thing that is about them.
+    const last = used.filter((x) => x.entry.about === p).at(-1)!;
+    const matters = last.reason.type === 'noPartner' ? ([, c]: Spot) => has(g.free, c)
+      : last.reason.type === 'pair' ? ([q, c]: Spot) => s.can[q * CELLS + c] : () => false;
+    return [...new Set(last.because.filter(matters).map(([, c]) => c))].sort((a, b) => a - b);
+  };
+  // What follows from p being there needs no other proof, even if there is one.
+  const isGiven = ([q, c]: Spot) => (q === p ? c === cell : rowOf(c) !== rowOf(cell) && colOf(c) !== colOf(cell));
+  return { cell, clash, blocked: blocked(), because: given.filter(isGiven), then: thenOf(used) };
 };
 
 /** Chains up to this length are easy enough to follow. */
 const EASY_STEPS = 3;
+/** What every cell that stays open counts for, compared to one more thing to read. */
+const OPEN_COST = 5;
 
 /**
- * Try out one person's cells: whoever ends up with the fewest cells, by the shortest reasoning.
- * Longer chains only count if there is nothing shorter anywhere. Returns whether anything breaks.
+ * Try out one person's cells: whoever ends up with few cells after the least to read, including what has to be known first.
+ * Longer chains only count if there is nothing shorter anywhere. `start` is what was open before anything in the log. Returns whether anything breaks.
  */
-const whatIfDeduction = (s: State, g: Geometry, clues: Clue[]): boolean => {
+const whatIfDeduction = (s: State, g: Geometry, clues: Clue[], start: Uint8Array): boolean => {
   const people = ALL_PEOPLE.map((p) => ({ p, cells: cellsFor(s, p) })).filter(({ cells }) => cells.length > 1);
   const tryAll = (fine: number) => people.map(({ p, cells }) => ({ p, cells, all: cells.map((c) => refute(s, g, clues, p, c, fine)).filter((x) => x !== null) }));
   const shortest = (list: ReturnType<typeof tryAll>) => Math.min(...list.flatMap(({ all }) => all.map((x) => x.then.length)));
@@ -506,21 +532,27 @@ const whatIfDeduction = (s: State, g: Geometry, clues: Clue[]): boolean => {
   const longest = Math.max(EASY_STEPS, shortest(tried));
   let best: { p: PersonId; refuted: Refuted[]; cost: number } | null = null;
   for (const { p, cells, all } of tried) {
-    const refuted = all.filter((x) => x.then.length <= longest);
+    const refuted = all.filter((x) => x.then.length <= longest).map(({ cell }) => refute(s, g, clues, p, cell)!);
     if (!refuted.length) continue;
-    const cost = refuted.reduce((sum, x) => sum + 1 + x.then.length, 0) + (cells.length - refuted.length - 1) * 100;
+    const because = refuted.flatMap((x) => x.because);
+    const facts = new Set(shorten(start, s.log, (can) => (allOut(can, because) ? because : null)).used.map((x) => factKey(x.reason)));
+    const cost = facts.size + refuted.reduce((sum, x) => sum + 1 + x.then.length, 0) + (cells.length - refuted.length - 1) * OPEN_COST;
     if (!best || cost < best.cost) best = { p, refuted, cost };
   }
   if (!best) return false;
   const { p, refuted } = best;
   const groups = new Map<string, Refuted[]>();
-  for (const x of refuted.map(({ cell }) => refute(s, g, clues, p, cell)!)) {
+  for (const x of refuted) {
     const key = JSON.stringify([x.clash, x.then]);
     groups.set(key, [...groups.get(key) ?? [], x]);
   }
   for (const group of [...groups.values()].sort((a, b) => a[0].then.length - b[0].then.length)) {
-    const because = (cells: Cell[]) => group.filter((x) => cells.includes(x.cell)).flatMap((x) => x.because);
-    const reason = (cells: Cell[]): Reason => ({ type: 'whatIf', p, cells, then: group[0].then, clash: group[0].clash });
+    const tried = (cells: Cell[]) => group.filter((x) => cells.includes(x.cell));
+    const because = (cells: Cell[]) => tried(cells).flatMap((x) => x.because);
+    const reason = (cells: Cell[]): Reason => ({
+      type: 'whatIf', p, cells, then: group[0].then, clash: group[0].clash,
+      blocked: [...new Set(tried(cells).flatMap((x) => x.blocked))].sort((a, b) => a - b),
+    });
     const out = group.map((x) => x.cell);
     add(s, { about: p, reason: reason(out), out, applies: (can) => (c) => allOut(can, because([c])), focus: (_, cells) => ({ reason: reason(cells), because: because(cells) }) });
   }
@@ -540,17 +572,62 @@ const prove = (start: Uint8Array, log: Entry[], person: PersonId): Proof => {
   return { person, used, cost: used.reduce((sum, x) => sum + effort(x) + (x.entry.about === person ? 1 : 0), 0) };
 };
 
-/** In an order where they are easy to follow: the same person as long as possible, but nothing before what it relies on. */
-const inOrder = (used: Used[]): Used[] => {
+/**
+ * One group for each fact, in an order that is easy to follow: the same people as long as possible, but nothing before what it relies on.
+ * The same reason always relies on the same things, so groups can't wait for each other.
+ */
+const byFact = (used: Used[]): Used[][] => {
+  const groups = new Map<string, number[]>();
+  used.forEach(({ reason }, i) => groups.set(factKey(reason), [...groups.get(factKey(reason)) ?? [], i]));
   const todo = new Set(used.keys());
-  const order: Used[] = [];
-  while (todo.size) {
-    const ready = [...todo].filter((i) => ![...used[i].needs].some((j) => todo.has(j)));
-    const next = ready.find((i) => used[i].entry.about === order.at(-1)?.entry.about) ?? ready[0];
-    todo.delete(next);
-    order.push(used[next]);
+  const waiting = new Set(groups.values());
+  const order: Used[][] = [];
+  const peopleOf = (group: Used[] = []) => group.map((x) => x.entry.about).join();
+  while (waiting.size) {
+    const ready = [...waiting].filter((group) => !group.some((i) => [...used[i].needs].some((j) => todo.has(j))));
+    const next = ready.find((group) => peopleOf(group.map((i) => used[i])) === peopleOf(order.at(-1))) ?? ready[0];
+    waiting.delete(next);
+    for (const i of next) todo.delete(i);
+    order.push(next.map((i) => used[i]));
   }
   return order;
+};
+
+const joinChange = (a: Change, b: Change) => {
+  a.open = b.open;
+  a.gone.push(...b.gone);
+};
+/** Add a fact to the others, or to the same one from earlier. */
+const addFact = (basis: Fact[], fact: Fact) => {
+  const key = factKey(fact.reasons[0]);
+  const same = basis.find((x) => factKey(x.reasons[0]) === key);
+  if (!same) basis.push(fact);
+  for (const x of same ? fact.people : []) {
+    const known = same!.people.find(({ about }) => about === x.about);
+    if (known) joinChange(known, x);
+    else same!.people.push(x);
+  }
+};
+/** Facts in a row that are about the same people read better together. */
+const joinFacts = (basis: Fact[]): Fact[] => {
+  // What was added to a fact later is also known in the ones after it.
+  const out = new Set<number>();
+  for (const x of basis.flatMap(({ people }) => people)) {
+    for (const c of x.gone) out.add(x.about * CELLS + c);
+    x.open = x.open.filter((c) => !out.has(x.about * CELLS + c));
+  }
+  const joined: Fact[] = [];
+  const peopleOf = (fact?: Fact) => fact?.people.map((x) => x.about).join();
+  for (const fact of basis) {
+    const last = joined.at(-1);
+    if (last && peopleOf(last) === peopleOf(fact)) {
+      last.reasons.push(...fact.reasons);
+      last.people.forEach((x, i) => joinChange(x, fact.people[i]));
+    } else {
+      joined.push(fact);
+    }
+  }
+  return joined;
 };
 
 /** Turn a proof into steps. Each one tells about the others only what it needs, and what wasn't told before. */
@@ -567,11 +644,6 @@ const arrange = (start: Uint8Array, { person, used }: Proof): HintStep[] => {
     for (const c of gone) told[at + c] = known[at + c] = 0;
     return { about, reasons: [reason], open: cellsOf(known, about), gone };
   };
-  const join = (a: Finding, b: Finding) => {
-    a.reasons.push(...b.reasons);
-    a.open = b.open;
-    a.gone.push(...b.gone);
-  };
   const others = used.map((x) => x.entry).filter((x) => x.about !== person);
   const mine = used.filter((x) => x.entry.about === person);
   const steps: HintStep[] = [];
@@ -584,22 +656,19 @@ const arrange = (start: Uint8Array, { person, used }: Proof): HintStep[] => {
     const isNextTry = last !== undefined && entry.reason.type === 'whatIf' && last.reasons[0].type === 'whatIf';
     if (isNextTry) for (const c of last.gone) apart[person * CELLS + c] = 1;
     const joined = isNextTry && trim(apart, others, goal) !== null;
-    const basis: Finding[] = [];
-    for (const part of inOrder(shorten(joined ? apart : told, others, goal).used)) {
-      const finding = tell(part);
-      const previous = basis.at(-1);
-      if (previous?.about === finding.about) join(previous, finding);
-      else basis.push(finding);
+    const basis = last && joined ? last.basis : [];
+    for (const group of byFact(shorten(joined ? apart : told, others, goal).used)) {
+      addFact(basis, { reasons: [group[0].reason], people: group.map(tell).map(({ about, open, gone }) => ({ about, open, gone })) });
     }
-    const step = tell({ entry, cells, reason: entry.focus(told, cells).reason, needs: new Set() });
+    const step = tell({ entry, cells, reason: entry.focus(told, cells).reason, because: [], needs: new Set() });
     if (last && joined) {
-      join(last, step);
-      last.basis.push(...basis);
+      last.reasons.push(...step.reasons);
+      joinChange(last, step);
     } else {
       steps.push({ ...step, basis });
     }
   }
-  return steps;
+  return steps.map((step) => ({ ...step, basis: joinFacts(step.basis) }));
 };
 
 const cluesOf = (g: Geometry, { clues }: Pick<Puzzle, 'clues'>): Clue[] => [
@@ -642,7 +711,7 @@ export const placeNext = (puzzle: Puzzle, at: readonly (Cell | null)[]): Placeme
   const s = begin([]);
   const start = s.can.slice();
   do while (advance(s, g, clues));
-  while (!missing.some((p) => isKnown(s, p)) && whatIfDeduction(s, g, clues));
+  while (!missing.some((p) => isKnown(s, p)) && whatIfDeduction(s, g, clues, start));
   // Can only happen with puzzles saved by older versions.
   if (!missing.some((p) => isKnown(s, p))) {
     const p = [...missing].sort((a, b) => cellsFor(s, a).length - cellsFor(s, b).length)[0];

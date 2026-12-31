@@ -3,7 +3,7 @@ import { TEXTS } from '../i18n';
 import { type Prim, allPrims, buildGeometry, holds } from './clues';
 import { type Cell, CELLS, colOf, has, rowOf } from './grid';
 import { generatePuzzle } from './generate';
-import { type Axis, type Finding, type Reason, isWithin, placeNext } from './hints';
+import { type Axis, type Finding, type Reason, type WhatIf, isWithin, placeNext } from './hints';
 import { WHAT_IF, limitsFor } from './rating';
 import { buildProblem, solve } from './solver';
 import { PEOPLE, type Puzzle, VICTIM } from './types';
@@ -126,6 +126,29 @@ const checkWhy = (r: Extract<Reason, { type: 'pair' }>, gone: Cell[], at: (Cell 
   expect([...explained].sort((a, b) => a - b)).toEqual([...gone].sort((a, b) => a - b));
 };
 
+/** Attempts that need no more than one step really are impossible, given what was told about the others. */
+const checkAttempt = (r: WhatIf, left: (p: number) => Cell[], { scene }: Puzzle): void => {
+  const others = Array.from({ length: PEOPLE }, (_, q) => q).filter((q) => q !== r.p);
+  for (const cell of r.cells) {
+    const after = (q: number) => left(q).filter((c) => rowOf(c) !== rowOf(cell) && colOf(c) !== colOf(cell));
+    const [only] = r.then;
+    if (!only && r.clash.type === 'nowhere') expect(after(r.clash.p)).toEqual([]);
+    if (!only && r.clash.type === 'emptyLine') {
+      const { axis, line } = r.clash;
+      const inLine = (c: Cell) => (axis === 'row' ? rowOf(c) : colOf(c)) === line;
+      expect([cell, ...others.flatMap(after)].filter(inLine)).toEqual([]);
+    }
+    if (r.then.length === 1 && only.type === 'noPartner' && only.p === r.p) {
+      const { clue } = only;
+      const g = buildGeometry(scene);
+      const right = clue?.type === 'sharesWithOn' ? g.on.get(clue.kind) : clue?.type === 'sharesWithBeside' ? g.beside.get(clue.what) : undefined;
+      const there = (c: Cell) => has(right!, c) && scene.roomOf[c] === scene.roomOf[cell];
+      expect(others.flatMap(after).filter(there)).toEqual([]);
+      expect(r.blocked).toEqual(Array.from({ length: CELLS }, (_, c) => c).filter(there));
+    }
+  }
+};
+
 /** Follow the hints from an empty board to the solution. */
 export const checkHints = (puzzle: Puzzle): void => {
   const free = Array.from({ length: CELLS }, (_, c) => c).filter((c) => has(buildGeometry(puzzle.scene).free, c));
@@ -150,20 +173,29 @@ export const checkHints = (puzzle: Puzzle): void => {
       if (reasons.length === 1 && r.type === 'pair' && !r.placed) checkWhy(r, gone, at, left.get(r.other) ?? free, puzzle);
       for (const text of Object.values(TEXTS)) {
         for (const r of reasons) {
-          for (const x of [r, ...r.type === 'whatIf' ? r.then : []]) expect(text.hintText(x, puzzle)).not.toMatch(/undefined|NaN|\[object/);
+          const { start, steps, end } = r.type === 'whatIf' ? text.hintAttempt(r, puzzle) : { start: text.hintText(r, puzzle), steps: [], end: '' };
+          expect([start, ...steps, end].join(' ')).not.toMatch(/undefined|NaN|\[object/);
         }
       }
       for (const r of reasons) {
         expect(r.type).not.toBe('try');
-        if (r.type === 'whatIf') expect(r.then.length).toBeLessThanOrEqual(limitsFor(puzzle.target).steps);
+        if (r.type !== 'whatIf') continue;
+        expect(r.then.length).toBeLessThanOrEqual(limitsFor(puzzle.target).steps);
+        checkAttempt(r, (p) => (at[p] !== null ? [at[p]] : left.get(p) ?? free), puzzle);
       }
     };
     for (const step of steps) {
       expect(step.about).toBe(person);
-      for (const x of step.basis) {
-        expect(x.about).not.toBe(person);
-        follow(x);
+      for (const { reasons, people } of step.basis) {
+        expect(new Set(people.map((x) => x.about)).size).toBe(people.length);
+        for (const x of people) {
+          expect(x.about).not.toBe(person);
+          follow({ ...x, reasons });
+        }
       }
+      // Nothing is told twice.
+      const facts = step.basis.flatMap(({ reasons }) => reasons.map((r) => (r.type === 'whatIf' ? JSON.stringify(r) : TEXTS.en.hintText(r, puzzle))));
+      expect(new Set(facts).size).toBe(facts.length);
       follow(step);
     }
     // Exactly one cell is left at the end, and not earlier.

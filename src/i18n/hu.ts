@@ -1,4 +1,4 @@
-import type { Axis, Reason, Said, Why } from '../engine/hints';
+import type { Axis, Plain, Said, WhatIf, Why } from '../engine/hints';
 import { type Direction, type Landmark, type ObjectKind, type Person, type PersonId, type Puzzle, type Scene, type Statement } from '../engine/types';
 import type { Text } from './en';
 import { inReadingOrder } from './order';
@@ -351,7 +351,7 @@ const whyText = (w: Why, x: string, y: string, { scene, people }: Puzzle): strin
   }
 };
 
-const hint = (r: Reason, puzzle: Puzzle): string => {
+const hint = (r: Plain, puzzle: Puzzle): string => {
   const { scene, people } = puzzle;
   const name = (p: PersonId) => person(people[p].name);
   const names = (who: PersonId[]) => list(who.map(name));
@@ -379,12 +379,29 @@ const hint = (r: Reason, puzzle: Puzzle): string => {
       const crossing = inLines(r.axis === 'row' ? 'col' : 'row', r.crossing);
       return `${capital(inLines(r.axis, r.lines))} már csak ${crossing} maradt mező. Aki ott van, elfoglalja a helyet, tehát ${crossing} máshol senki sem lehet.`;
     }
-    case 'whatIf': {
-      const clash = r.clash.type === 'nowhere' ? `${name(r.clash.p)} sehol sem lehetne` : `${inLines(r.clash.axis, [r.clash.line])} senki sem lehetne`;
-      return `Tegyük fel, hogy ${name(r.p)} itt volt: ${r.cells.map(cellName).join(' vagy ')}. Akkor ${r.then.length ? 'előbb-utóbb az jön ki, hogy ' : ''}${clash}. Tehát ${name(r.p)} nem ott volt.`;
-    }
     case 'try': return `Innen már találgatni kell: pusztán logikával több mező is marad, ahol ${name(r.p)} lehet, és csak az egyik vezet megoldásra.`;
   }
+};
+
+const attempt = ({ p, cells, then, clash }: WhatIf, puzzle: Puzzle): { start: string; steps: string[]; end: string } => {
+  const { scene, people } = puzzle;
+  const name = person(people[p].name);
+  const step = (r: Plain): string => {
+    if (r.type !== 'noPartner' || !r.clue) return hint(r, puzzle);
+    const who = person(people[r.p].name);
+    const where = r.clue.type === 'sharesWithOn' ? `egy ${ON[r.clue.kind]![0]}` : r.clue.type === 'sharesWithBeside' ? `egy ${landmarks[r.clue.what]} mellett` : '';
+    return `Akkor ${list(r.rooms.map((i) => inRoom(scene.rooms[i].name)), 'vagy')} senki más nem lehetne ${where}, pedig ${who} állítása szerint volt ott valaki.${r.p === p ? '' : ` Tehát ${who} sem lehetne ott.`}`;
+  };
+  const end = (): string => {
+    const so = `tehát ${name} nem ott volt.`;
+    if (clash.type === 'emptyLine') return `Akkor ${inLines(clash.axis, [clash.line])} senki sem lehetne, ${so}`;
+    if (clash.p !== p) return `Akkor ${person(people[clash.p].name)} sehol sem lehetne, ${so}`;
+    return ['noPartner', 'pair', 'notInRoom'].includes(then[then.length - 1]?.type) ? capital(so)
+      : `Ezzel éppen a kipróbált mező esik ki, ${so}`;
+  };
+  const steps = then.map(step);
+  const lead = steps.length && !steps[0].startsWith('Akkor') ? ' Akkor ez következne:' : '';
+  return { start: `Tegyük fel, hogy ${name} itt volt: ${cells.map(cellName).join(' vagy ')}.${lead}`, steps, end: end() };
 };
 
 export const hu: Text = {
@@ -453,7 +470,8 @@ export const hu: Text = {
   hintGone: 'Most esett ki',
   hintGreen: (name) => `Tehát ${person(name)} az egyik zöld mezőben van.`,
   hintRed: 'A piros mezők ezért kiesnek.',
-  hintTry: (name) => `Próbáld ki sorban, mi lenne, ha ${person(name)} egy piros mezőben lenne. Mindegyiknél lehetetlen helyzet jön ki.`,
+  hintTry: (name) => `${person(name)} egyik piros mezőben sem lehet, mert mindegyiknél lehetetlen helyzet jön ki. Kattints egy indoklásra, hogy lásd a táblán.`,
+  hintBlocked: 'Lehetetlenné válna',
   hintPlaced: (name, cell) => `Csak egy mező maradt, tehát ${person(name)} itt volt: ${cellName(cell)}.`,
   hintWhy: 'Honnan tudjuk?',
   hintShow: 'Kattints valakire, hogy lásd a mezőit a táblán.',
@@ -463,6 +481,7 @@ export const hu: Text = {
   next: 'Tovább',
   close: 'Bezárás',
   hintText: hint,
+  hintAttempt: attempt,
   reveal: 'Megoldás',
   revealQuestion: 'Feladod?',
   autoX: 'Sorok és oszlopok automatikus kihúzása',
