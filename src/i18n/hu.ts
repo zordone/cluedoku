@@ -414,7 +414,7 @@ export const hu: Text = {
     + 'Shift és egy betű jegyzetet ír, az X kihúz, a Backspace töröl. '
     + 'A táblára lerakott ember melletti pipa kihúzza a sora és az oszlopa többi mezőjét. '
     + 'Egy sor vagy oszlop számára kattintva feljegyezheted, ki van ott. '
-    + 'Ha jegyzeteléskor ki van választva valaki, egy mezőre duplán kattintva véglegesen lerakhatod oda, vagy újra leveheted.',
+    + 'Ha ki van választva valaki, egy mezőre duplán kattintva véglegesen lerakhatod oda, jegyzetelés közben is. Ugyanígy le is veheted.',
 
   board: 'Játéktábla. Mozgás a nyilakkal, egy betű lerakja az adott embert, az X kihúzza a mezőt.',
   cell: (row, col) => `${row}. sor, ${col}. oszlop`,

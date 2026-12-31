@@ -42,25 +42,43 @@ test('notes leave the X alone', () => {
   expect([removed.marks.notes[40], crosses(removed)]).toEqual([0, [40]]);
 });
 
-test('a double click in notes places somebody for certain, or takes them away, in one go', () => {
+test('a double click places somebody for certain, or takes them away, in one go', () => {
   const spot = { kind: 'cell', index: 40 } as const;
-  const note = { type: 'note', person: 2, spot } as const;
-  const settle = { type: 'settle', person: 2, cell: 40 } as const;
-  const before = run({ type: 'note', person: 5, spot }, { type: 'x', cell: 40 });
-  const placed = [note, settle].reduce<Game>((g, a) => reduce(g, a)!, before);
-  expect([placed.marks.at[2], placed.marks.ticks[2], placed.marks.notes[40], placed.marks.x[40]]).toEqual([40, true, 32, false]);
-  expect(crosses(placed)).toHaveLength(16);
+  const settle = { type: 'settle', person: 2, cell: 40, replaces: false } as const;
+  const before = run({ type: 'note', person: 5, spot }, { type: 'person', person: 6, cell: 40 }, { type: 'person', person: 2, cell: 0 }, { type: 'x', cell: 80 });
+  const placed = reduce(before, settle)!;
+  expect([placed.marks.at[2], placed.marks.at[6], placed.marks.ticks[2], placed.marks.notes[40]]).toEqual([40, null, true, 32]);
+  expect(crosses(placed)).toHaveLength(17);
   expect(reduce(placed, { type: 'undo' })!.marks).toEqual(before.marks);
   // The same as placing them and clicking the check mark.
   const byHand = [{ type: 'person', person: 2, cell: 40 }, { type: 'tick', person: 2 }] as const;
   expect(placed.marks).toEqual(byHand.reduce<Game>((g, a) => reduce(g, a)!, before).marks);
 
-  const removed = [note, settle].reduce<Game>((g, a) => reduce(g, a)!, placed);
+  const removed = reduce(placed, settle)!;
   expect([removed.marks.at[2], removed.marks.ticks[2], removed.marks.notes[40]]).toEqual([null, false, 32]);
   expect(reduce(removed, { type: 'undo' })!.marks).toEqual(placed.marks);
-  // Somewhere else: they move, and are certain there.
-  const moved = [{ ...note, spot: { kind: 'cell', index: 0 } }, { ...settle, cell: 0 }].reduce<Game>((g, a) => reduce(g, a as typeof note)!, placed);
-  expect([moved.marks.at[2], moved.marks.ticks[2], moved.marks.notes[0]]).toEqual([0, true, 0]);
+});
+
+test('a double click on somebody who is not certain yet makes them certain', () => {
+  const placed = run({ type: 'person', person: 2, cell: 40 });
+  const sure = reduce(placed, { type: 'settle', person: 2, cell: 40, replaces: false })!;
+  expect(sure.marks).toEqual(reduce(placed, { type: 'tick', person: 2 })!.marks);
+  expect(reduce(sure, { type: 'undo' })!.marks).toEqual(placed.marks);
+});
+
+test('a double click takes the place of what its first click did', () => {
+  const spot = { kind: 'cell', index: 40 } as const;
+  const first = [{ type: 'person', person: 2, cell: 40 }, { type: 'note', person: 2, spot }] as const;
+  const free = run({ type: 'x', cell: 40 }, { type: 'person', person: 2, cell: 0 });
+  const there = run({ type: 'x', cell: 0 }, { type: 'person', person: 2, cell: 40 });
+  const sure = reduce(there, { type: 'tick', person: 2 })!;
+  for (const [before, clicks] of [[free, first], [there, [first[0]]], [sure, [first[0]]]] as const) {
+    const direct = reduce(before, { type: 'settle', person: 2, cell: 40, replaces: false })!;
+    for (const click of clicks) {
+      const after = reduce(reduce(before, click), { type: 'settle', person: 2, cell: 40, replaces: true })!;
+      expect(after).toEqual(direct);
+    }
+  }
 });
 
 test('a record is a harder puzzle than ever, or the same difficulty in less time', () => {

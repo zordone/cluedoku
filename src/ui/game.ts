@@ -35,8 +35,11 @@ export type Action =
   | { type: 'load'; game: Game }
   | { type: 'person'; person: PersonId; cell: Cell }
   | { type: 'note'; person: PersonId; spot: Spot }
-  /** A double click in notes: put the person there for certain, or take them away. Replaces the note of the first click. */
-  | { type: 'settle'; person: PersonId; cell: Cell }
+  /**
+   * A double click: the person is there for certain, or if they already were, take them away.
+   * `replaces` tells if the first click has already changed something, which this then takes the place of.
+   */
+  | { type: 'settle'; person: PersonId; cell: Cell; replaces: boolean }
   | { type: 'x'; cell: Cell }
   | { type: 'erase'; spot: Spot }
   | { type: 'undo' } | { type: 'redo' } | { type: 'reset' }
@@ -87,11 +90,12 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
   switch (action.type) {
     case 'person': return edit(game, place(marks, action.person, action.cell));
     case 'settle': {
-      const { person, cell } = action;
-      // Where somebody stands, the first click did nothing.
-      const before = marks.at.includes(cell) || !past.length ? game : { ...game, marks: past[past.length - 1], past: past.slice(0, -1) };
-      const placed = edit(before, place(before.marks, person, cell));
-      return placed.marks.at[person] === null ? placed : { ...placed, marks: tick(placed.marks, person, cell) };
+      const { person, cell, replaces } = action;
+      const before = replaces && past.length ? { ...game, marks: past[past.length - 1], past: past.slice(0, -1) } : game;
+      const isThere = before.marks.at[person] === cell;
+      if (isThere && before.marks.ticks[person]) return edit(before, place(before.marks, person, cell));
+      const placed = edit(before, isThere ? before.marks : place(before.marks, person, cell));
+      return { ...placed, marks: tick(placed.marks, person, cell) };
     }
     case 'note': {
       const { person, spot: { kind, index } } = action;

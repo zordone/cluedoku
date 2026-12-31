@@ -19,7 +19,7 @@ People can be on some of the furniture, like chairs, beds and rugs, or in a car 
 ## How to play
 
 1. **Rule things out.** Right-click a cell to cross it out, or use **Notes** to remember who could be there.
-2. **Place somebody.** Pick a person, then click the cell where they were. The check mark next to a placed person crosses out the rest of their row and column.
+2. **Place somebody.** Pick a person, then click the cell where they were. If you're certain, double-click instead, or use the check mark next to them: that also crosses out the rest of their row and column.
 3. **Name the murderer.** Once all nine people are on the board, choose who did it.
 
 The clock only starts with your first click on the board, so take your time reading the clues.

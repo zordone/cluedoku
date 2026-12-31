@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Cell } from '../engine/grid';
 import { fromCode, isMistyped, toCore } from '../engine/seed';
 import { type Landmark, type PersonId, type Puzzle, VICTIM } from '../engine/types';
@@ -99,7 +99,14 @@ const ObjectList = ({ title, kinds }: { title: string; kinds: Landmark[] }) => {
 
 type Message = { kind: 'mistakes'; count: number } | { kind: 'wrongAccusation' };
 
-const Play = ({ game, dispatch, prefs, setPrefs }: {
+/** How long a click waits for a second one, if that would mean something else. */
+const CLICK_WAIT_MS = 150;
+/** Clicks on the same cell within this time are a double click, even if the browser doesn't count them, like on some touch screens. */
+const DOUBLE_CLICK_MS = 350;
+/** Longer than any double click, so that the board doesn't move away between the two clicks. */
+const SCROLL_WAIT_MS = 600;
+
+const Play = ({ game, dispatch: send, prefs, setPrefs }: {
   game: Game; dispatch: (a: Action) => void; prefs: Preferences; setPrefs: (p: Preferences) => void;
 }) => {
   const t = useText();
@@ -119,6 +126,21 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const [ping, setPing] = useState<Ping | null>(null);
   const blocked = blockedCells(scene);
   const playing = status === 'playing';
+
+  /** A click that waits to see if it becomes a double click. */
+  const waiting = useRef<{ timer: number; run: () => void } | null>(null);
+  const stopWaiting = () => {
+    const click = waiting.current;
+    if (click) clearTimeout(click.timer);
+    waiting.current = null;
+    return click;
+  };
+  useEffect(() => () => { stopWaiting(); }, []);
+  // Whatever comes next, the waiting click goes first.
+  const dispatch = useCallback((action: Action) => {
+    stopWaiting()?.run();
+    send(action);
+  }, [send]);
 
   // Any change to the board makes the last check outdated.
   useEffect(() => { setWrong(new Set()); setMessage(null); }, [marks]);
@@ -143,21 +165,38 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
     else dispatch({ type: 'x', cell: index });
     setPicking(null);
   };
-  /** The cell of the last click in notes, and whether that made a double click. */
-  const lastClick = useRef({ cell: -1, done: false });
+  /** The last click that could be the first half of a double click. `acted`: has it changed anything yet? */
+  const lastClick = useRef<{ cell: Cell; tool: Tool; time: number; acted: boolean; done: boolean } | null>(null);
   const click = (spot: Spot, clicks: number) => {
     const { kind, index } = spot;
     setCursor(kind === 'cell' ? index : null);
     const last = lastClick.current;
-    const again = clicks > 1 && kind === 'cell' && last.cell === index;
-    if (tool.kind !== 'note' || tool.id === null || !again) {
-      lastClick.current = { cell: kind === 'cell' ? index : -1, done: false };
-      return act(spot, tool);
+    const time = performance.now();
+    if (last?.cell === index && kind === 'cell' && last.tool === tool && (clicks > 1 || time - last.time < DOUBLE_CLICK_MS)) {
+      last.time = time;
+      // Any further quick clicks are most likely by accident.
+      if (last.done || selected === null) return;
+      last.done = true;
+      stopWaiting();
+      dispatch({ type: 'start' });
+      return dispatch({ type: 'settle', person: selected, cell: index, replaces: last.acted });
     }
-    // Any further quick clicks are most likely by accident.
-    if (last.done || !playing || blocked.has(index)) return;
-    last.done = true;
-    dispatch({ type: 'settle', person: tool.id, cell: index });
+    lastClick.current = null;
+    if (kind !== 'cell' || selected === null || !playing || blocked.has(index)) return act(spot, tool);
+
+    const first = { cell: index, tool, time, acted: false, done: false };
+    // In notes, nothing happens where somebody stands.
+    const changes = tool.kind === 'person' || !marks.at.includes(index);
+    const run = () => {
+      first.acted = changes;
+      act(spot, tool);
+    };
+    stopWaiting()?.run();
+    lastClick.current = first;
+    // Placing somebody can't wait and doesn't have to: a second click only makes it certain.
+    if (tool.kind === 'person' && marks.at[selected] !== index) return run();
+    setPicking(null);
+    waiting.current = { timer: window.setTimeout(() => stopWaiting()?.run(), CLICK_WAIT_MS), run };
   };
   const chooseTool = (kind: 'x' | 'erase' | 'note') => {
     if (tool.kind === kind) setTool({ kind: 'person', id: selected ?? lastPerson.current });
@@ -234,7 +273,11 @@ const Play = ({ game, dispatch, prefs, setPrefs }: {
   const showStatus = () => statusArea.current?.scrollIntoView({
     block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
   });
-  useEffect(() => { if (asking) showStatus(); }, [asking]);
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setTimeout(showStatus, SCROLL_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [asking]);
   useEffect(() => { if (message) showStatus(); }, [message]);
   const objects = objectsIn(scene);
   const crimeRoom = scene.rooms[scene.roomOf[puzzle.solution[VICTIM]]].name;
