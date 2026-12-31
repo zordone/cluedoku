@@ -45,7 +45,7 @@
   .print-root .p-board .obj-rug .ring { stroke: #bbb; stroke-dasharray: 6 6; }
   .print-root .avatar { stroke: #000; stroke-width: 2.5; }
   .print-root .avatar :is(.body, .skin) { fill: #fff; }
-  .print-root .avatar .hair { fill: #fff; }
+  .print-root .avatar :is(.hair, .hat) { fill: #fff; }
   .print-root .avatar .blush { display: none; }
   .print-root .avatar .eye { fill: #000; }
   .print-root .avatar .line { stroke: #000; }

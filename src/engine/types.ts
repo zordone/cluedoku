@@ -34,7 +34,7 @@ export interface Person {
   name: string;
   initial: string;
   pronoun: 'he' | 'she';
-  /** Which hairstyle the icon uses. */
+  /** Which of the STYLES in icons/Avatar.tsx the icon has. */
   look: number;
 }
 

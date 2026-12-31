@@ -39,14 +39,23 @@ export const NAMES: Record<string, { he: string[]; she: string[] }> = {
   H: { he: ['Horace', 'Hugo', 'Humphrey'], she: ['Harriet', 'Hazel', 'Helena'] },
   V: { he: ['Victor', 'Vincent', 'Virgil'], she: ['Victoria', 'Violet', 'Vera'] },
 };
-/** Icon variants 0-3 are drawn with short hair, 4-7 with long hair. */
-const LOOKS = { he: [0, 1, 2, 3], she: [4, 5, 6, 7] };
+/** Who can get which of the STYLES in icons/Avatar.tsx. At least nine each, so that nobody in a puzzle looks like somebody else. */
+export const LOOKS = {
+  he: [0, 1, 2, 3, 8, 9, 10, 11, 12, 13],
+  she: [4, 5, 6, 7, 14, 15, 16, 17, 18, 19],
+};
 
-const generatePeople = (rng: Rng): Person[] =>
-  Object.entries(NAMES).map(([initial, names]) => {
+const generatePeople = (rng: Rng): Person[] => {
+  const taken = new Set<number>();
+  return Object.entries(NAMES).map(([initial, names]) => {
     const pronoun = rng.chance(0.5) ? 'he' : 'she';
-    return { initial, pronoun, name: rng.pick(names[pronoun]), look: rng.pick(LOOKS[pronoun]) };
+    const name = rng.pick(names[pronoun]);
+    // One pick each, however many there are to pick from, so that new looks don't change the puzzles of existing seeds.
+    const look = rng.pick(LOOKS[pronoun].filter((x) => !taken.has(x)));
+    taken.add(look);
+    return { initial, pronoun, name, look };
   });
+};
 
 /** One person per row and column, with exactly two people in the victim's room. */
 const generateSolution = (rng: Rng, g: Geometry): Cell[] | null => {

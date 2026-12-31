@@ -11,7 +11,7 @@ yarn install
 yarn dev        # then open the address it prints ("Network" is for other devices on your Wi-Fi)
 ```
 
-While that runs, `/gallery.html` shows every object in all its sizes, in each look. It isn't part of the published app.
+While that runs, `/gallery.html` shows every object in all its sizes, and `/gallery.html#people` every style of person, in each look. It isn't part of the published app.
 
 Other commands: `yarn test`, `yarn typecheck`, `yarn build`, and `yarn preview` to try the build.
 
@@ -19,6 +19,7 @@ Other commands: `yarn test`, `yarn typecheck`, `yarn build`, and `yarn preview` 
 
 - `src/engine/scene.ts` builds rooms and furniture. `generate.ts` places the people, collects every true clue, then keeps swapping clue cards until the puzzle has one solution and is close to the requested difficulty.
 - Settings, rooms and objects are lists in `scene.ts`. A new object also needs a drawing in `src/icons/Furniture.tsx` and its words in `src/i18n`. The type check and the tests point out what's missing, and `/gallery.html` shows how it looks.
+- A new style of person needs a drawing at the end of `STYLES` in `src/icons/Avatar.tsx`, and its number in `LOOKS` in `generate.ts`. This doesn't change the puzzles of existing seeds, only what people look like.
 - `clues.ts` defines what every clue means. Adding a clue type starts there.
 - `solver.ts` finds all solutions, which is how uniqueness is guaranteed.
 - `rating.ts` solves the puzzle the way a person would and adds up the effort. The technique costs and the `SCALE` table there decide how the 0-100 scale feels, so adjust those if puzzles seem too easy or too hard. `limitsFor` sets how much "what if" (trying out a cell until something breaks) a difficulty can ask for: none up to 50, then more rounds and longer chains.
