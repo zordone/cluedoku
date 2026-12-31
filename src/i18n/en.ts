@@ -212,6 +212,15 @@ export const en = {
     return `${where.charAt(0).toUpperCase()}${where.slice(1)}, alone with ${victim}.`;
   },
   newRecord: 'New record!',
+  solvedWith: (hints: number, checks: number, failed: number): string => {
+    if (!hints && !checks) return 'Solved without any help!';
+    const used = [[hints, 'hint'], [checks, 'check']].flatMap(([n, what]) => (n ? [`${n} ${what}${n === 1 ? '' : 's'}`] : [])).join(' and ');
+    const found = checks === 1 ? (failed ? ', which found mistakes' : ', which found no mistakes')
+      : !failed ? ', all clean' : `, ${failed === checks ? 'all' : failed} of them found mistakes`;
+    return `Solved with ${used}${checks ? found : ''}.`;
+  },
+  usedReveal: 'Using the Reveal function.',
+  solvedAgain: 'Solved again.',
   time: 'Time',
   samePuzzle: 'Send this seed to a friend, and they can play the same puzzle.',
   lookAtBoard: 'Look at the board',

@@ -83,3 +83,16 @@ describe('clues', () => {
       .toBe('Egy asztal mellett volt, és volt vele a helyiségben valaki, aki egy növény mellett volt.');
   });
 });
+
+test.each<[number, number, number, string, string]>([
+  [0, 0, 0, 'Solved without any help!', 'Segítség nélkül!'],
+  [1, 0, 0, 'Solved with 1 hint.', 'Megoldva 1 tippel.'],
+  [0, 1, 0, 'Solved with 1 check, which found no mistakes.', 'Megoldva 1 ellenőrzéssel, ami nem talált hibát.'],
+  [0, 1, 1, 'Solved with 1 check, which found mistakes.', 'Megoldva 1 ellenőrzéssel, ami hibát talált.'],
+  [0, 6, 0, 'Solved with 6 checks, all clean.', 'Megoldva 6 ellenőrzéssel, egyik sem talált hibát.'],
+  [3, 6, 2, 'Solved with 3 hints and 6 checks, 2 of them found mistakes.', 'Megoldva 3 tippel és 6 ellenőrzéssel, ebből 2 hibát talált.'],
+  [0, 2, 2, 'Solved with 2 checks, all of them found mistakes.', 'Megoldva 2 ellenőrzéssel, mind hibát talált.'],
+])('help used: %i hints, %i checks, %i failed', (hints, checks, failed, english, hungarian) => {
+  expect(en.solvedWith(hints, checks, failed)).toBe(english);
+  expect(hu.solvedWith(hints, checks, failed)).toBe(hungarian);
+});

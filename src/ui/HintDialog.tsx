@@ -7,6 +7,7 @@ import { Avatar, AvatarShape } from '../icons/Avatar';
 import { BOARD_VIEW, LineNumbers, RoomNames, SceneLayer } from './Board';
 import { Dialog } from './Dialog';
 import { UiIcon } from './UiIcon';
+import type { HintPage } from './game';
 
 type At = (Cell | null)[];
 /** Reasons are worked out one person at a time, when somebody gets there. Past the last person is who did it. */
@@ -18,7 +19,9 @@ const SHORT = 3;
 const place = (c: Cell) => `translate(${colOf(c) * 100} ${rowOf(c) * 100})`;
 
 /** Explains the solution person by person, given who is in the right place already. */
-export const HintDialog = ({ puzzle, at, onClose }: { puzzle: Puzzle; at: At | null; onClose: () => void }) => {
+export const HintDialog = ({ puzzle, at, onSee, onClose }: {
+  puzzle: Puzzle; at: At | null; onSee: (page: HintPage) => void; onClose: () => void;
+}) => {
   const t = useText();
   const { scene, people, solution, murderer } = puzzle;
   const [start] = useState<At>(() => solution.map((c, p) => (at?.[p] === c ? c : null)));
@@ -31,6 +34,9 @@ export const HintDialog = ({ puzzle, at, onClose }: { puzzle: Puzzle; at: At | n
   const { found, index, step } = view;
   const now = found.at(index);
   const isFirst = index === 0 && step === 0;
+  // After somebody's hint, who did it is no news. Opened directly, it confirms the whole board.
+  const page = now?.person ?? (index === 0 ? 'murderer' : null);
+  useEffect(() => { if (page !== null) onSee(page); }, [page]);
 
   const go = (by: 1 | -1) => {
     if (by === 1 && !now) return;

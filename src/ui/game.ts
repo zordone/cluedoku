@@ -5,6 +5,20 @@ import { PEOPLE, type PersonId, type Puzzle, SUSPECTS } from '../engine/types';
 import type { WorkerMessage } from '../engine/worker';
 import type { Marks, Spot } from './Board';
 
+/** What a hint can show: where somebody was, or if everyone is placed already, who did it. */
+export type HintPage = PersonId | 'murderer';
+
+/** The help used for a puzzle. Undo and Reset don't take it back. */
+export interface Help {
+  /** Everything seen in hints, each listed once. */
+  hints: HintPage[];
+  checks: number;
+  /** How many of the checks found mistakes. */
+  failedChecks: number;
+  /** How the solution was seen before the current attempt, if it was. Giving up counts more than solving it. */
+  seen: 'revealed' | 'solved' | null;
+}
+
 export interface Game {
   puzzle: Puzzle;
   marks: Marks;
@@ -16,7 +30,11 @@ export interface Game {
   /** The clock runs from the first click on the board. */
   started: boolean;
   status: 'playing' | 'solved' | 'revealed';
+  /** Null if unknown, in games saved before this was counted. */
+  help: Help | null;
 }
+
+const NO_HELP: Help = { hints: [], checks: 0, failedChecks: 0, seen: null };
 
 const emptyMarks = (): Marks => ({
   at: new Array(PEOPLE).fill(null),
@@ -28,7 +46,7 @@ const emptyMarks = (): Marks => ({
 });
 
 export const newGame = (puzzle: Puzzle): Game => ({
-  puzzle, marks: emptyMarks(), past: [], future: [], memo: '', seconds: 0, started: false, status: 'playing',
+  puzzle, marks: emptyMarks(), past: [], future: [], memo: '', seconds: 0, started: false, status: 'playing', help: NO_HELP,
 });
 
 export type Action =
@@ -46,6 +64,7 @@ export type Action =
   | { type: 'tick'; person: PersonId }
   | { type: 'memo'; text: string }
   | { type: 'start' } | { type: 'second' }
+  | { type: 'hint'; page: HintPage } | { type: 'check'; failed: boolean }
   | { type: 'solved' } | { type: 'reveal' };
 
 const edit = (game: Game, marks: Marks): Game => ({
@@ -85,8 +104,12 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
   if (!game) return null;
   if (action.type === 'memo') return { ...game, memo: action.text };
   // Their own text is theirs to delete.
-  if (game.status !== 'playing') return action.type === 'reset' ? { ...newGame(game.puzzle), memo: game.memo } : game;
-  const { marks, past, future } = game;
+  if (game.status !== 'playing') {
+    if (action.type !== 'reset') return game;
+    const help = game.help ?? NO_HELP;
+    return { ...newGame(game.puzzle), memo: game.memo, help: { ...help, seen: help.seen === 'revealed' ? 'revealed' : game.status } };
+  }
+  const { marks, past, future, help } = game;
   switch (action.type) {
     case 'person': return edit(game, place(marks, action.person, action.cell));
     case 'settle': {
@@ -137,6 +160,10 @@ export const reduce = (game: Game | null, action: Action): Game | null => {
       return edit(game, emptyMarks());
     case 'start': return game.started ? game : { ...game, started: true };
     case 'second': return { ...game, seconds: game.seconds + 1 };
+    case 'hint':
+      return !help || help.hints.includes(action.page) ? game : { ...game, help: { ...help, hints: [...help.hints, action.page] } };
+    case 'check':
+      return help ? { ...game, help: { ...help, checks: help.checks + 1, failedChecks: help.failedChecks + (action.failed ? 1 : 0) } } : game;
     case 'solved': return { ...game, status: 'solved' };
     case 'reveal': return { ...game, status: 'revealed', marks: { ...emptyMarks(), at: [...game.puzzle.solution] } };
   }
@@ -174,6 +201,10 @@ const RECORD_KEY = 'cluedoku.record.v1';
 
 export interface Win { difficulty: number; seconds: number }
 
+/** Only a win without real help can be a record. Checks are fine as long as they don't find anything. */
+export const canBeRecord = (help: Help | null): boolean =>
+  help !== null && !help.seen && !help.hints.length && !help.failedChecks;
+
 /** Harder than anything solved before, or as hard as the record but faster. */
 export const beatsRecord = (win: Win, record: Win | null): boolean =>
   !record || win.difficulty > record.difficulty || (win.difficulty === record.difficulty && win.seconds < record.seconds);
@@ -195,7 +226,7 @@ export const useGame = () => {
     try {
       const saved = JSON.parse(localStorage.getItem(GAME_KEY) ?? 'null') as Game | null;
       // Games saved by older versions lack some of this.
-      return saved && { ...saved, memo: saved.memo ?? '', started: saved.started ?? saved.seconds > 0, marks: { ...emptyMarks(), ...saved.marks } };
+      return saved && { ...saved, memo: saved.memo ?? '', started: saved.started ?? saved.seconds > 0, help: saved.help ?? null, marks: { ...emptyMarks(), ...saved.marks } };
     } catch {
       return null;
     }

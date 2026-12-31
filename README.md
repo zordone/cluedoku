@@ -28,6 +28,8 @@ The clock only starts with your first click on the board, so take your time read
 
 **Check** tells you if something is wrong. **Hint** shows who you can place next, and explains why, step by step.
 
+When you solve a puzzle, you also see how much help you used. Only a win without hints can be a new record. Checks are fine, as long as they don't find mistakes. Solving a puzzle again after you've seen its solution doesn't count either.
+
 ![A hint: the red cell has just been ruled out, so only the green one is left, with the reasons under "How do we know?"](docs/hint.png)
 
 ## Make it yours
@@ -43,7 +45,7 @@ Your game is saved in your browser, so you can close the page and carry on later
 
 | Case closed | On paper |
 | :---: | :---: |
-| <img src="docs/solved.png" alt="The message after solving a puzzle: who did it, your time, the difficulty and the seed" width="560"> | <img src="docs/print.png" alt="A printed puzzle" width="240"> |
+| <img src="docs/solved.png" alt="The message after solving a puzzle: who did it, a new record, your time, the difficulty, the seed, and that no help was used" width="560"> | <img src="docs/print.png" alt="A printed puzzle" width="240"> |
 
 
 Inspired by the Murdoku puzzles, but not affiliated with them. Curious how it works, or want to run it yourself? See the [technical notes](docs/technical.md).

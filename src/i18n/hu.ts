@@ -479,6 +479,15 @@ export const hu: Text = {
   winDetails: (victim, room) =>
     `Kettesben maradt ${withName(person(victim))} ${inRoom(room)}.`,
   newRecord: 'Új rekord!',
+  solvedWith: (hints, checks, failed) => {
+    if (!hints && !checks) return 'Segítség nélkül!';
+    const used = [...hints ? [`${hints} tippel`] : [], ...checks ? [`${checks} ellenőrzéssel`] : []].join(' és ');
+    const found = checks === 1 ? (failed ? ', ami hibát talált' : ', ami nem talált hibát')
+      : !failed ? ', egyik sem talált hibát' : `, ${failed === checks ? 'mind' : `ebből ${failed}`} hibát talált`;
+    return `Megoldva ${used}${checks ? found : ''}.`;
+  },
+  usedReveal: 'A megoldás funkció használatával.',
+  solvedAgain: 'Újra megoldva.',
   time: 'Idő',
   samePuzzle: 'Küldd el ezt a kódot egy barátodnak, és ő is ugyanezt a rejtvényt játszhatja.',
   lookAtBoard: 'Vissza a táblához',

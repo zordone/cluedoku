@@ -14,7 +14,8 @@ import { HintDialog } from './HintDialog';
 import { ShareDialog } from './ShareDialog';
 import { UiIcon } from './UiIcon';
 import {
-  type Action, type Game, NOTES_OF, SUSPECT_IDS, type Win, findMistakes, isSolvedBy, newGame, saveIfRecord, useGame, useGenerator, useStored,
+  type Action, type Game, NOTES_OF, SUSPECT_IDS, type Win, canBeRecord, findMistakes, isSolvedBy, newGame, saveIfRecord, useGame, useGenerator,
+  useStored,
 } from './game';
 import { bandOf, codeOf, formatTime, objectsIn, whatIfLevel } from './labels';
 import { seedInUrl } from './share';
@@ -250,8 +251,13 @@ const Play = ({ game, dispatch: send, prefs, setPrefs }: {
     return () => window.removeEventListener('keydown', onUndo);
   }, [dispatch]);
 
+  /** The board at the last check. Checking the same one again tells nothing new, so it doesn't count. */
+  const checked = useRef<Game['marks'] | null>(null);
   const check = () => {
     const mistakes = findMistakes(game);
+    // Not through `dispatch`, which could change the board first.
+    if (checked.current !== marks) send({ type: 'check', failed: mistakes.size > 0 });
+    checked.current = marks;
     setWrong(mistakes);
     setMessage({ kind: 'mistakes', count: mistakes.size });
   };
@@ -260,11 +266,15 @@ const Play = ({ game, dispatch: send, prefs, setPrefs }: {
       setMessage(null);
       dispatch({ type: 'solved' });
       const result: Win = { difficulty: rating.score, seconds: game.seconds };
-      setWin({ ...result, isRecord: saveIfRecord(result) });
+      setWin({ ...result, isRecord: canBeRecord(game.help) && saveIfRecord(result) });
     } else {
       setMessage({ kind: 'wrongAccusation' });
     }
   };
+
+  const { help } = game;
+  const helpText = help && (help.seen === 'revealed' ? t.usedReveal : help.seen === 'solved' ? t.solvedAgain
+    : t.solvedWith(help.hints.length, help.checks, help.failedChecks));
 
   const allPlaced = marks.at.every((c) => c !== null);
   const asking = playing && allPlaced;
@@ -342,6 +352,7 @@ const Play = ({ game, dispatch: send, prefs, setPrefs }: {
               {!playing && (
                 <p className="message">
                   {status === 'solved' && `${t.caseClosed} `}{t.verdict(people[murderer].name, people[VICTIM].name, crimeRoom)}
+                  {status === 'solved' && helpText && ` ${helpText}`}
                 </p>
               )}
             </div>
@@ -371,7 +382,7 @@ const Play = ({ game, dispatch: send, prefs, setPrefs }: {
           <p className="keys">{t.keys}</p>
         </section>
       </main>
-      {hinting && <HintDialog puzzle={puzzle} at={playing ? marks.at : null} onClose={() => setHinting(false)} />}
+      {hinting && <HintDialog puzzle={puzzle} at={playing ? marks.at : null} onSee={(page) => send({ type: 'hint', page })} onClose={() => setHinting(false)} />}
       {win && (
         <Dialog open onClose={() => setWin(null)} className="win" label={t.solved}>
           <Confetti />
@@ -384,6 +395,7 @@ const Play = ({ game, dispatch: send, prefs, setPrefs }: {
             <div><dt>{t.difficulty}</dt><dd>{win.difficulty}<small>{t.bands[bandOf(win.difficulty)]}</small></dd></div>
             <div><dt>{t.seed}</dt><dd><code>{codeOf(puzzle)}</code></dd></div>
           </dl>
+          {helpText && <p>{helpText}</p>}
           <p className="same">{t.samePuzzle}</p>
           <button className="primary" onClick={() => setWin(null)}>{t.lookAtBoard}</button>
         </Dialog>

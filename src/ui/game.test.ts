@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Puzzle } from '../engine/types';
-import { type Game, beatsRecord, newGame, reduce } from './game';
+import { type Game, beatsRecord, canBeRecord, newGame, reduce } from './game';
 
 const start = newGame({} as Puzzle);
 const run = (...actions: Parameters<typeof reduce>[1][]): Game => actions.reduce<Game | null>(reduce, start)!;
@@ -89,4 +89,50 @@ test('a record is a harder puzzle than ever, or the same difficulty in less time
   expect(beatsRecord({ difficulty: 50, seconds: 600 }, record)).toBe(false);
   expect(beatsRecord({ difficulty: 50, seconds: 601 }, record)).toBe(false);
   expect(beatsRecord({ difficulty: 49, seconds: 1 }, record)).toBe(false);
+});
+
+test('hints count once per person, and checks every time', () => {
+  const { help } = run(
+    { type: 'hint', page: 3 }, { type: 'hint', page: 5 }, { type: 'hint', page: 3 }, { type: 'hint', page: 'murderer' },
+    { type: 'check', failed: false }, { type: 'check', failed: true }, { type: 'check', failed: false },
+  );
+  expect(help).toEqual({ hints: [3, 5, 'murderer'], checks: 3, failedChecks: 1, seen: null });
+});
+
+test('Undo and Reset do not take back the help used, but a new puzzle does', () => {
+  const helped = run({ type: 'x', cell: 0 }, { type: 'hint', page: 3 }, { type: 'check', failed: true });
+  for (const type of ['undo', 'reset'] as const) expect(reduce(helped, { type })!.help).toEqual(helped.help);
+  expect(reduce(helped, { type: 'load', game: start })!.help).toEqual({ hints: [], checks: 0, failedChecks: 0, seen: null });
+});
+
+test('starting over after the solution was seen does not look like a first try', () => {
+  const puzzle = { solution: [0, 10, 20, 30, 40, 50, 60, 70, 80] } as Puzzle;
+  const first: Game = { ...newGame(puzzle), help: { hints: [3], checks: 0, failedChecks: 0, seen: null } };
+  const again = (game: Game, type: 'reveal' | 'solved') => {
+    const over = reduce(game, { type })!;
+    // Looking at hints is free once the puzzle is over.
+    expect(reduce(over, { type: 'hint', page: 5 })).toBe(over);
+    return reduce(over, { type: 'reset' })!;
+  };
+  const [revealed, solved] = [again(first, 'reveal'), again(first, 'solved')];
+  expect(revealed).toMatchObject({ status: 'playing', seconds: 0, help: { hints: [3], seen: 'revealed' } });
+  expect(solved).toMatchObject({ status: 'playing', seconds: 0, help: { hints: [3], seen: 'solved' } });
+  // Solving it later doesn't hide having given up.
+  expect(again(revealed, 'solved').help!.seen).toBe('revealed');
+  expect(again(solved, 'reveal').help!.seen).toBe('revealed');
+});
+
+test('help stays unknown in games from before it was counted', () => {
+  const old: Game = { ...start, help: null };
+  expect(reduce(reduce(old, { type: 'hint', page: 3 }), { type: 'check', failed: false })!.help).toBe(null);
+});
+
+test('only a win without hints and mistakes found by checks can be a record', () => {
+  const none = { hints: [], checks: 0, failedChecks: 0, seen: null };
+  expect(canBeRecord(none)).toBe(true);
+  expect(canBeRecord({ ...none, checks: 9 })).toBe(true);
+  expect(canBeRecord({ ...none, checks: 9, failedChecks: 1 })).toBe(false);
+  expect(canBeRecord({ ...none, hints: [3] })).toBe(false);
+  for (const seen of ['revealed', 'solved'] as const) expect(canBeRecord({ ...none, seen })).toBe(false);
+  expect(canBeRecord(null)).toBe(false);
 });
