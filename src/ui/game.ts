@@ -197,6 +197,19 @@ export const useStored = <T,>(key: string, initial: T | (() => T)) => {
   return [value, setValue] as const;
 };
 
+const RETRY_KEY = 'cluedoku.retry';
+
+/** Remembers the typed seed while the page reloads, so that the same puzzle can be tried again. Empty means random. */
+export const keepForRetry = (seed: string) => {
+  try { sessionStorage.setItem(RETRY_KEY, seed); } catch { /* storage full or off */ }
+};
+export const readRetry = (): string | null => {
+  try { return sessionStorage.getItem(RETRY_KEY); } catch { return null; }
+};
+export const clearRetry = () => {
+  try { sessionStorage.removeItem(RETRY_KEY); } catch { /* storage off */ }
+};
+
 const RECORD_KEY = 'cluedoku.record.v1';
 
 export interface Win { difficulty: number; seconds: number }
@@ -247,11 +260,17 @@ export const useGame = () => {
   return [game, dispatch] as const;
 };
 
+/**
+ * Why there is no puzzle. `load`: the generator itself isn't there, because the player is offline, or the page is
+ * from before an update that replaced it. Only a reload helps with that. `run`: it was there, but something went wrong.
+ */
+export type Failure = 'load' | 'run';
+
 /** Runs the generator in the background. `progress` is null when idle. */
 export const useGenerator = (onDone: (puzzle: Puzzle) => void) => {
   const worker = useRef<Worker | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Failure | null>(null);
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -262,11 +281,14 @@ export const useGenerator = (onDone: (puzzle: Puzzle) => void) => {
   }, []);
   const generate = useCallback((settings: Settings) => {
     cancel();
-    setFailed(false);
+    setFailed(null);
     setProgress(0);
     const w = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
+    // It reports progress right at the start, so silence means that it never loaded.
+    let loaded = false;
     w.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+      loaded = true;
       if (data.type === 'progress') setProgress(data.fraction);
       else {
         cancel();
@@ -275,7 +297,7 @@ export const useGenerator = (onDone: (puzzle: Puzzle) => void) => {
     };
     w.onerror = () => {
       cancel();
-      setFailed(true);
+      setFailed(loaded ? 'run' : 'load');
     };
     w.postMessage(settings);
   }, [cancel]);

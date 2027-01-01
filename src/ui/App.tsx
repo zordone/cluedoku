@@ -14,8 +14,8 @@ import { HintDialog } from './HintDialog';
 import { ShareDialog } from './ShareDialog';
 import { UiIcon } from './UiIcon';
 import {
-  type Action, type Game, NOTES_OF, SUSPECT_IDS, type Win, canBeRecord, findMistakes, isSolvedBy, newGame, saveIfRecord, useGame, useGenerator,
-  useStored,
+  type Action, type Game, NOTES_OF, SUSPECT_IDS, type Win, canBeRecord, clearRetry, findMistakes, isSolvedBy, keepForRetry, newGame, readRetry,
+  saveIfRecord, useGame, useGenerator, useStored,
 } from './game';
 import { bandOf, codeOf, formatTime, objectsIn, whatIfLevel } from './labels';
 import { seedInUrl } from './share';
@@ -427,13 +427,21 @@ export const App = () => {
   const { progress, failed, generate, cancel } = useGenerator((puzzle: Puzzle) => {
     dispatch({ type: 'load', game: newGame(puzzle) });
     setLinked(null);
+    setSeed('');
   });
   const busy = progress !== null;
+  /** The seed from before a reload that was needed to try again. */
+  const [retry] = useState(readRetry);
 
   const start = () => {
     generate(coded ?? { seed: toCore(seed), difficulty: prefs.difficulty });
+    // The seed stays until the puzzle is there, so that nobody has to type it again if this fails.
     setPanel(null);
-    setSeed('');
+  };
+  const reload = () => {
+    // Otherwise the page tries again by itself: with the link, or because there is no game yet.
+    if (seed || (game && !linked)) keepForRetry(seed);
+    location.reload();
   };
   const closeNew = () => {
     setPanel(null);
@@ -441,7 +449,11 @@ export const App = () => {
     setLinked(null);
   };
   useEffect(() => {
-    if (linked) {
+    clearRetry();
+    if (retry !== null) {
+      setSeed(retry);
+      setPanel('new');
+    } else if (linked) {
       const settings = fromCode(linked);
       if (settings && !(game?.started && game.status === 'playing')) return generate(settings);
       // Ask first if there is a game to lose, or something wrong with the link.
@@ -489,7 +501,13 @@ export const App = () => {
             <button className="primary" onClick={() => setPanel('new')}><UiIcon name="plus" />{t.newPuzzle}</button>
           </div>
         </header>
-        {failed && <p className="message bad">{t.failed}</p>}
+        {failed === 'run' && <p className="message bad">{t.failed}</p>}
+        {failed === 'load' && (
+          <div className="message bad with-action">
+            <p>{t.notLoaded}</p>
+            <button onClick={reload}><UiIcon name="reset" />{t.reload}</button>
+          </div>
+        )}
         {game && <Play key={`${game.puzzle.seed}-${game.puzzle.target}`} game={game} dispatch={dispatch} prefs={prefs} setPrefs={setPrefs} />}
         {busy && (
           <div className="busy" role="status">
@@ -497,7 +515,7 @@ export const App = () => {
               <span className="magnifier"><UiIcon name="search" size={72} /></span>
               <p>{t.generating}</p>
               <div className="bar"><i style={{ width: `${8 + progress * 92}%` }} /></div>
-              {game && <button onClick={() => { cancel(); setLinked(null); }}>{t.cancel}</button>}
+              {game && <button onClick={() => { cancel(); closeNew(); }}>{t.cancel}</button>}
             </div>
           </div>
         )}

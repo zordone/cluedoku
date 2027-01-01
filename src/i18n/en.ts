@@ -246,6 +246,8 @@ export const en = {
   lookAtBoard: 'Look at the board',
 
   failed: 'Generating the puzzle failed. Please try again.',
+  notLoaded: "The puzzle generator couldn't be loaded. The game may have been updated, or you may be offline.",
+  reload: 'Reload',
   generating: 'Planning the perfect crime',
   difficulty: 'Difficulty',
   whatIfs: [

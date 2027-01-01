@@ -512,6 +512,8 @@ export const hu: Text = {
   lookAtBoard: 'Vissza a táblához',
 
   failed: 'Nem sikerült rejtvényt készíteni. Próbáld újra!',
+  notLoaded: 'Nem sikerült betölteni a rejtvénykészítőt. Lehet, hogy frissült az oldal, vagy nincs internet.',
+  reload: 'Újratöltés',
   generating: 'Készül a tökéletes bűntény',
   difficulty: 'Nehézség',
   whatIfs: [

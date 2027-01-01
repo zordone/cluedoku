@@ -116,6 +116,8 @@ circle.ping { stroke-width: 6; }
 
 .message { padding: 10px 16px; border-radius: var(--radius); background: var(--good-soft); color: var(--good-ink); font-weight: 650; animation: rise .3s ease-out; }
 .message.bad { background: var(--bad-soft); color: var(--bad-ink); animation: shake .4s; }
+.top + .message { margin-bottom: 14px; }
+.message.with-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .accuse { background: var(--surface); border: var(--border); border-radius: calc(var(--radius) * 1.4); box-shadow: var(--shadow); padding: 14px; animation: rise .4s ease-out; }
 .accuse > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 8px; margin-top: 10px; }
 .accuse button { flex-direction: column; gap: 2px; padding: 8px 4px; font-size: 14px; }

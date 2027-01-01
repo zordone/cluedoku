@@ -17,7 +17,9 @@ export const Dialog = ({ open, onClose, className, label, children }: {
     if (!open && ref.current?.open) ref.current.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={className} aria-label={label} onClose={onClose}
+    <dialog ref={ref} className={className} aria-label={label}
+      // Also fires when it was closed from outside, by `open`. Whoever did that knows already.
+      onClose={() => { if (open) onClose(); }}
       onKeyDown={(e) => e.currentTarget.removeAttribute('data-quiet')}
       onPointerDown={(e) => { pressedOutside.current = e.target === ref.current; }}
       onClick={(e) => { if (e.target === ref.current && pressedOutside.current) onClose(); }}>

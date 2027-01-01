@@ -33,6 +33,8 @@ The seed shown with a puzzle is a 9-character code that also holds the difficult
 
 This only holds as long as the generator doesn't change. Any change to `scene.ts`, `generate.ts`, `clues.ts`, `solver.ts`, `rating.ts` or `rng.ts` can make existing seeds and links give different puzzles.
 
+The worker with the generator is deliberately a separate file. An update that changes it also changes its name, so a page opened before that can't load it any more, and asks for a reload instead of making different puzzles with the old generator.
+
 ## Publishing
 
 Every push to `main` runs the tests, builds the app and publishes it on GitHub Pages (`.github/workflows/pages.yml`). In the repository settings, the source under Pages has to be "GitHub Actions". The build uses relative paths, so it works from any folder on any web server.
